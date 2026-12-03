@@ -1,4 +1,4 @@
-<title>Replay Desk</title>
+<title>Nocta</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141925'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23E8A317'/%3E%3Ccircle cx='37.5' cy='29.5' r='14.5' fill='%23141925'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -50,7 +50,7 @@ input[type="color"]{width:34px;height:26px;padding:0 2px;border:1px solid var(--
 /* top bar */
 header.top{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14.5px;letter-spacing:-.01em;margin-right:2px;white-space:nowrap}
-.logo{width:26px;height:26px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--on-accent)}
+.logo{width:28px;height:28px;border-radius:8px;background:#141925;display:grid;place-items:center;flex:none}.brand svg.bname{display:block;width:auto;color:var(--fg)}
 .sessSel{height:32px;max-width:200px;font-weight:700}
 .transport{display:flex;align-items:center;gap:3px;padding:2px;border-radius:10px;background:var(--raise);border:1px solid var(--line)}
 .tbtn{width:30px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--fg);display:grid;place-items:center}
@@ -245,7 +245,7 @@ kbd{font-family:var(--font-num);font-size:11.5px;padding:0 4px;border-radius:4px
 .minitrade{display:none;gap:4px}
 .fwin.min .minitrade{display:flex}
 
-@media (max-width:1640px){.bname{display:none}}
+@media (max-width:1400px){.brand .bname{display:none}}
 @media (max-width:1180px){#indBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#replayBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#dataBtn{max-width:120px;overflow:hidden;text-overflow:ellipsis}}
 body.dash #layoutSeg,body.dash #hdrChart,body.dash #fsBtn,body.dash #undoBtn,body.dash #redoBtn,body.dash #indBtn,body.dash #replayBtn,body.dash .transport,body.dash #syncTop,body.dash #clock,body.dash #snapBtn,body.dash header .vsep,body.dash footer.status{display:none}
 #settingsPanel{display:flex;flex-direction:column;gap:12px}
@@ -490,7 +490,7 @@ body.live #ticketSlot::before{content:"Practice trading works in replay mode. Li
 
 <div class="app">
   <header class="top">
-    <div class="brand"><span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></svg></span><span class="bname">Replay Desk</span></div>
+    <div class="brand"><span class="logo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#E8A317"/><circle cx="37.5" cy="29.5" r="14.5" fill="#141925"/></svg></span><svg class="bname" viewBox="-2 -22 252 78" height="19" role="img" aria-label="Nocta"><path d="M5 52V22a18 18 0 0 1 36 0v30" stroke="currentColor" stroke-width="10" fill="none"/><circle cx="80" cy="25" r="25" fill="#E8A317"/><circle cx="84.5" cy="23.5" r="16" fill="var(--panel)"/><path d="M154.3 12.1A20 20 0 1 0 154.3 37.9" stroke="currentColor" stroke-width="10" fill="none"/><path d="M176 -14v50a11 11 0 0 0 11 11h4" stroke="currentColor" stroke-width="10" fill="none"/><path d="M165 5h24" stroke="currentColor" stroke-width="10" fill="none"/><circle cx="222" cy="25" r="20" stroke="currentColor" stroke-width="10" fill="none"/><path d="M242 0v52" stroke="currentColor" stroke-width="10" fill="none"/></svg></div>
     <div class="seg" id="viewSeg" role="group" aria-label="Screen"><button data-v="chart" aria-pressed="true">Chart</button><button data-v="dash" aria-pressed="false">Dashboard</button><button data-v="test" aria-pressed="false">Tester</button></div>
     <select class="sessSel" id="sessSel" aria-label="Backtest session"></select>
     <button class="btn icon" id="newSessBtn" title="New backtest session" aria-label="New backtest session"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -512,7 +512,7 @@ body.live #ticketSlot::before{content:"Practice trading works in replay mode. Li
 
   <div class="main" id="main">
     <nav class="rail" id="rail" aria-label="Drawing tools"></nav>
-    <div class="center" role="main" aria-label="Charts"><h1 class="sr">Replay Desk</h1><div id="panes" data-layout="1"></div><div class="rbar" id="rbar" role="toolbar" aria-label="Replay controls"><span class="rgrip" id="rbarGrip" title="Drag to move" aria-hidden="true"><svg width="8" height="16" viewBox="0 0 8 16" fill="currentColor"><circle cx="2" cy="3" r="1.3"/><circle cx="6" cy="3" r="1.3"/><circle cx="2" cy="8" r="1.3"/><circle cx="6" cy="8" r="1.3"/><circle cx="2" cy="13" r="1.3"/><circle cx="6" cy="13" r="1.3"/></svg></span><button class="btn" id="replayBtn" title="Select the candle where the replay starts"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg>Select bar</button><button class="btn" id="randBtn" title="Start the replay at a random date"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>Random</button><span class="rsep"></span><div class="transport">
+    <div class="center" role="main" aria-label="Charts"><h1 class="sr">Nocta</h1><div id="panes" data-layout="1"></div><div class="rbar" id="rbar" role="toolbar" aria-label="Replay controls"><span class="rgrip" id="rbarGrip" title="Drag to move" aria-hidden="true"><svg width="8" height="16" viewBox="0 0 8 16" fill="currentColor"><circle cx="2" cy="3" r="1.3"/><circle cx="6" cy="3" r="1.3"/><circle cx="2" cy="8" r="1.3"/><circle cx="6" cy="8" r="1.3"/><circle cx="2" cy="13" r="1.3"/><circle cx="6" cy="13" r="1.3"/></svg></span><button class="btn" id="replayBtn" title="Select the candle where the replay starts"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg>Select bar</button><button class="btn" id="randBtn" title="Start the replay at a random date"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>Random</button><span class="rsep"></span><div class="transport">
       <button class="tbtn" id="backBtn" aria-label="Step back" title="Step back (←)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-9 6 9 6z"/></svg></button>
       <button class="tplay" id="playBtn" aria-label="Play replay" title="Play / pause (Space)"></button>
       <button class="tbtn" id="stepBtn" aria-label="Step forward" title="Step forward (→)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l9 6-9 6z"/></svg></button>
@@ -2629,7 +2629,7 @@ function ledgerTrade(p,d){const ds=dsOf(p),s=d.type==="long"?1:-1,e=d.p1.p,st=d.
   const b=ds.bars||[],end=liveOn?Infinity:viewT();let i=lastLE(b,t0,"t");if(i<0)i=0;
   for(let k=i+1;k<b.length&&b[k].t<=end;k++){const x=b[k],hs=s>0?x.l<=st:x.h>=st,ht=s>0?x.h>=tp:x.l<=tp;
     if(hs||ht){r.exit=f(hs?st:tp);r.resultR=hs?-1:+r.rr.toFixed(2);r.hitTarget=!hs;r.exitTime=new Date(x.t*1000).toISOString().slice(0,16).replace("T"," ");break}}
-  r.notes="From Replay Desk ("+(liveOn?"live":"replay")+" chart, "+ds.symbol+" "+cfg(p).tf+"). Planned "+r.rr.toFixed(2)+"R."+(r.exitTime?" "+(r.hitTarget?"Target":"Stop")+" hit "+r.exitTime+" UTC.":" Not closed yet on the chart.");
+  r.notes="From Nocta ("+(liveOn?"live":"replay")+" chart, "+ds.symbol+" "+cfg(p).tf+"). Planned "+r.rr.toFixed(2)+"R."+(r.exitTime?" "+(r.hitTarget?"Target":"Stop")+" hit "+r.exitTime+" UTC.":" Not closed yet on the chart.");
   return r}
 function sendToLedger(p,d){const r=ledgerTrade(p,d);let ok=false;
   try{const q=JSON.parse(localStorage.getItem(LEDGER_INBOX)||"[]");q.push(r);localStorage.setItem(LEDGER_INBOX,JSON.stringify(q.slice(-20)));ok=true}catch(e){}
@@ -3043,7 +3043,7 @@ function snapshotCanvas(){
   const host=$("panes"),hr=host.getBoundingClientRect(),dpr=window.devicePixelRatio||1,head=34;
   const out=document.createElement("canvas");out.width=Math.round(hr.width*dpr);out.height=Math.round((hr.height+head)*dpr);
   const g=out.getContext("2d");g.scale(dpr,dpr);g.fillStyle=css("--bg");g.fillRect(0,0,hr.width,hr.height+head);
-  g.fillStyle=css("--fg");g.font="800 14px Manrope, system-ui, sans-serif";g.textBaseline="middle";g.fillText("Replay Desk",8,head/2);
+  g.fillStyle=css("--fg");g.font="800 14px Manrope, system-ui, sans-serif";g.textBaseline="middle";g.fillText("Nocta",8,head/2);
   g.font="500 12px "+FN;g.fillStyle=css("--muted");g.fillText(fmtT(S().T,true)+" "+tzShort()+" · "+S().name,120,head/2);
   panes.forEach(p=>{const r=p.chartEl.getBoundingClientRect(),x=r.left-hr.left,y=r.top-hr.top+head;
     const shot=p.chart.takeScreenshot();g.drawImage(shot,x,y,r.width,r.height);g.drawImage(p.ov,x,y,r.width,r.height);
@@ -3255,7 +3255,7 @@ function rtDsFor(sym){const s=String(sym||"").toUpperCase().replace(/[^A-Z0-9]/g
   let key=s;for(const[re,id]of fam)if(re.test(s)){key=id;break}
   if(DS["CSV_"+key])return"CSV_"+key;if(DS[key])return key;return dsForSymbol(sym)}
 function rtRdTrades(){const out=[];G.sessions.forEach(s=>{if(s.tradeReplay)return;s.trades.forEach(t=>{if(t.imported||t.exitT==null||t.exitT>s.T||!DS[t.ds])return;
-  const d=new Date(t.entryT*1000);out.push({id:"rd:"+s.id+":"+t.id,src:"rd",acct:"rd:"+s.id,acctName:"Replay Desk · "+s.name,kind:"backtest",date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16),sym:DS[t.ds].symbol,dsId:t.ds,
+  const d=new Date(t.entryT*1000);out.push({id:"rd:"+s.id+":"+t.id,src:"rd",acct:"rd:"+s.id,acctName:"Nocta · "+s.name,kind:"backtest",date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16),sym:DS[t.ds].symbol,dsId:t.ds,
     side:t.side,entry:t.entry,sl:t.initSl??t.sl,tp:t.tp,exit:t.exit,pnl:t.pnl,entryT:t.entryT,exitT:t.exitT,setup:t.tag||"",grade:"",notes:t.note||""})})});return out}
 function rtAll(){return(RT?RT.trades:[]).concat(rtRdTrades()).sort((a,b)=>(rtTimeOf(b)||0)-(rtTimeOf(a)||0))}
 function rtFiltered(){const f=rtPref;return rtAll().filter(t=>(f.kind==="all"||t.kind===f.kind)&&(!f.acct||t.acct===f.acct)&&(!f.sym||(rtDsFor(t.sym)||t.sym)===f.sym)&&(!f.priced||t.entry!=null))}
@@ -3767,7 +3767,7 @@ function liveBar(epic,b){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||LV.lo
 function liveAlerts(id,ds,px){const prev=LV.lastPx[id];LV.lastPx[id]=px;if(prev==null)return;const L=(G.alerts||[]).filter(a=>a.ds===id&&a.firedT==null&&Math.min(prev,px)<=a.price&&Math.max(prev,px)>=a.price);if(!L.length)return;
   L.forEach(a=>a.firedT=Math.floor(Date.now()/1000));markAll();save();const msg=ds.symbol+" reached "+L.map(a=>a.price.toFixed(ds.dec)).join(", ");toast("🔔 Alert: "+msg);
   if(csOn("alertSound",true))try{const ac=new(window.AudioContext||window.webkitAudioContext)();[0,.22].forEach(d=>{const o=ac.createOscillator(),gn=ac.createGain();o.frequency.value=880;gn.gain.value=.1;o.connect(gn);gn.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.16)})}catch(e){}
-  try{if(window.Notification&&Notification.permission==="granted")new Notification("Replay Desk alert",{body:msg})}catch(e){}if($("csBody"))csRender()}
+  try{if(window.Notification&&Notification.permission==="granted")new Notification("Nocta alert",{body:msg})}catch(e){}if($("csBody"))csRender()}
 function liveFlush(){LV.raf=0;const ids=LV.pend;LV.pend=new Set();panes.forEach(p=>{if(ids.has(cfg(p).ds))stepRender(p)});liveChip()}
 function liveQuote(q){LV.quotes[q.epic]=q;LV.lastTick=Date.now();const bid=+q.bid;if(isFinite(bid)&&bid>0){const ts=Math.floor((+q.timestamp||Date.now())/60000)*60,ds=DS[liveId(q.epic)];if(ds&&ds.bars&&ds.bars.length){const lb=ds.bars[ds.bars.length-1];if(ts===lb.t)liveBar(q.epic,{t:ts,o:lb.o,h:Math.max(lb.h,bid),l:Math.min(lb.l,bid),c:bid});else if(ts>lb.t)liveBar(q.epic,{t:ts,o:bid,h:bid,l:bid,c:bid})}}if(!LV.qraf)LV.qraf=requestAnimationFrame(()=>{LV.qraf=0;liveChip()})}
 // ---- streaming ----
