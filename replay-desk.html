@@ -945,7 +945,7 @@ function openCustomTf(p){
   const go=()=>{const v=$("ctfIn").value.trim(),t=parseTf(v),ds=dsOf(p);if(!t)return toast("Use a number and a unit, like 90m or 2D.");if(t.sec<ds.baseSec)return toast("This data has "+Math.round(ds.baseSec/60)+"-minute candles, so the timeframe can't be smaller.");closeModal();setTf(p,t.unit==="m"&&t.n%60===0&&t.n>=60?(t.n/60)+"h":t.unit==="m"?t.n+"m":t.label)};
   $("ctfGo").onclick=go;$("ctfIn").addEventListener("keydown",e=>{if(e.key==="Enter")go()});setTimeout(()=>$("ctfIn").focus(),30);
 }
-function indLabel(ind){const def=IND[ind.type];if(ind.type==="ttfm")return"TTFM Levels";if(def.custom)return ind.title||"Custom";const v=Object.values(ind.params);return def.name+(v.length?" "+v.join(", "):"")}
+function indLabel(ind){const def=IND[ind.type];if(PINE[ind.type])return PINE[ind.type].name;if(def.custom)return ind.title||"Custom";const v=Object.values(ind.params);return def.name+(v.length?" "+v.join(", "):"")}
 function showOHLC(p,bar){if(!p.ohlc)return;if(!bar||!p.view.length){p.ohlc.innerHTML="";indVals(p,-1);return}
   const i=lastLE(p.view,bar.time,"time");if(i>=0)bar=p.view[i];
   const d=dsOf(p).dec,up=bar.close>=bar.open,cl=up?"up":"down",prev=i>0?p.view[i-1].close:bar.open,ch=bar.close-prev,pc=prev?ch/prev*100:0,sg=ch>=0?"+":"−";
@@ -3079,7 +3079,7 @@ function openIndPicker(){
     const ind={type:k,params:Object.assign({},IND[k].params),color};if(k==="custom"){ind.params.code=CUSTOM_EXAMPLE;ind.title="NY open"}
     c.ind.push(ind);rebuildIndicators(p);fullRender(p);renderLegends();save();closeModal();if(k==="custom")openIndEditor(p,c.ind.length-1)});
 }
-function openIndEditor(p,k){if(cfg(p).ind[k]&&cfg(p).ind[k].type==="ttfm")return ttEditor(p,k);
+function openIndEditor(p,k){if(cfg(p).ind[k]&&PINE[cfg(p).ind[k].type])return ttEditor(p,k);
   const ind=cfg(p).ind[k],def=IND[ind.type];
   let body='<div class="params">'+Object.entries(ind.params).filter(([n])=>n!=="code").map(([n,v])=>'<label>'+esc(n)+'<input type="number" step="any" data-p="'+esc(n)+'" value="'+v+'"></label>').join("")+'<label>Color '+cbtn('data-colorbtn data-v="'+esc(ind.color)+'"',ind.color,"Indicator color")+"</label></div>";
   if(def.custom)body+='<label class="params" style="flex-direction:column">Name<input type="text" data-title value="'+esc(ind.title||"")+'"></label><textarea data-code spellcheck="false" aria-label="Script" style="font-family:var(--font-num);font-size:12px;min-height:220px">'+esc(ind.params.code||"")+"</textarea>";
@@ -3909,43 +3909,274 @@ function ttRun(p,P){
   out.labels=out.labels.filter(l=>!l.del);out.labels.forEach(l=>l.merge=l.x===last);
   out.lines=out.lines.filter(l=>!l.del);out.boxes=out.boxes.filter(b=>!b.del);
   return out}
-function ttGet(p,ind){const v=p.view,n=v.length;if(!n)return null;const lb=v[n-1],k=p.start+"|"+n+"|"+lb.time+"|"+lb.high+"|"+lb.low+"|"+lb.close+"|"+cfg(p).tf+"|"+JSON.stringify(ind.params);
-  if(ind._tk!==k){ind._tk=k;try{ind._to=ttRun(p,Object.assign(ttDefaults(),ind.params))}catch(e){ind._to=null;if(!ind._err){ind._err=1;toast("TTFM Levels: "+e.message)}}}return ind._to}
-function drawTTFM(p,g,pw,ph){if(selectMode)return;const L=cfg(p).ind.filter(i=>i.type==="ttfm"&&!i.hidden);if(!L.length)return;
-  const ts=p.chart.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=pr=>p.candle.priceToCoordinate(pr),bw=Math.max(1,(X(10)-X(0))/10),c=chartColors();
+// ================= TTFM Model (port of Beki's Pine indicator) =================
+const C_=(c,op)=>({c,op:op??1});
+const TM_SCHEMA=[
+ ["General",[["TZ","Timezone","str","America/New_York"],["CALC","Calculated bars","int",2000],["SWEPT","When a level is swept","opt","Delete",["Stop (dotted)","Delete","Keep extending"]],["CLOCK","Clock","opt","12-hour",["12-hour","24-hour"]]]],
+ ["Protected swings / CISD (chart timeframe)",[["PS_SHOW","Show","opt","Model only",["Model only","All","Off"]],["PS_BU","Bullish","col",C_("#2962FF")],["PS_BE","Bearish","col",C_("#E040FB")],["PS_W","Line width","int",1],["PS_HIDE","Hide broken ones","bool",true],["PS_KEEP","Keep last","int",6],["PS_MAXB","Max bars from extreme to CISD (0 = no limit)","int",0],["FVG_ON","Show fair value gaps (check mode)","bool",false],["FVG_BU","FVG bull","col",C_("#2962FF",.15)],["FVG_BE","FVG bear","col",C_("#E040FB",.15)]]],
+ ["Fractal (timeframe pair)",[["FR_MODE","Fractal","opt","Automatic",["Automatic","Custom"]],["FR_HTF","Custom higher timeframe","opt","1H",["5m","15m","30m","1H","4H","Daily","Weekly"]]]],
+ ["Fractal model",[["HIST","History","int",2],["SHOW_C2","C2","bool",true],["SHOW_C3","C3","bool",true],["SHOW_C4","C4","bool",true],["EARLY","Show early C2 CISD (C2?)","bool",true],["BIAS","Bias","opt","Neutral",["Neutral","Bullish","Bearish","Auto Bias 1","Auto Bias 2"]],["BIAS_NO","Auto bias without a live higher model","opt","Show none",["Show none","Show both"]],["M_LBL","Model labels","bool",true],["M_SZ","Label size","opt","Small",["Tiny","Small","Normal"]],["M_BU","CISD bull","col",C_("#2962FF")],["M_BE","CISD bear","col",C_("#E040FB")],["M_W","CISD width","int",2],["SW_ON","Candle 1 sweep (HTF raid)","bool",true],["SW_C","Sweep color","col",C_("#F23645")],["TS_ON","T-Spot","bool",true],["TS_BU","T-Spot bull","col",C_("#089981",.22)],["TS_BE","T-Spot bear","col",C_("#F23645",.22)]]],
+ ["Advanced (rule choices)",[["C3MODE","Candle 3 closes over candle 2's","opt","Body",["Body","Range"]],["LATE_ON","Allow late CISD (in the next candle)","bool",false],["WK_S","Small wick: at or below % of range","int",25],["WK_L","Large wick: at or above % of range","int",50],["POI_MD","Point of interest for C2","opt","Raid of candle 1",["Raid of candle 1","Strict: older HTF FVG or swing"]],["M_MAXB","Model CISD within N chart bars of the low/high (0 = off)","int",0],["EQ_N","EQ break: closes beyond EQ that end the expansion (0 = off)","int",2],["KEEPCH","Keep tracking continuations after C4","bool",false]]],
+ ["Time filter (NY time)",[["TW_ON","Only show models that form inside these windows","bool",false],["TW_BEL","Apply when chart timeframe is at or below (minutes)","int",15],["TW1_ON","Window 1","bool",true],["TW1","Window 1 time","sess","0200-0500"],["TW2_ON","Window 2","bool",true],["TW2","Window 2 time","sess","0830-1100"],["TW3_ON","Window 3","bool",false],["TW3","Window 3 time","sess","1330-1600"]]],
+ ["Asset correlation (SMT / PSP)",[["SMT_ON","SMT","bool",true],["SMT_C","SMT color","col",C_("#B2B5BE")],["SMT_LB","Asset label","bool",true],["PSP_ON","PSP","bool",true],["PSP_MD","PSP on candle","opt","Both",["C1","C2","Both"]],["PAIRS","Correlated pairs","opt","Automatic",["Automatic","Custom"]],["NQ_S","Nasdaq","str","US100"],["ES_S","S&P 500","str","US500"],["YM_S","Dow","str","US30"],["IDX3","Compare with both other indices","bool",true],["SMT_S1","Custom 1","str","EURUSD"],["SMT_I1","Custom 1 inverse","bool",false],["SMT2_ON","Custom 2","bool",false],["SMT_S2","Custom 2 symbol","str","GBPUSD"],["SMT_I2","Custom 2 inverse","bool",false],["SMT_PX","Correlated sweep counts as the raid","bool",true],["SMT_MIN","Minimum sweep for SMT (points)","num",0]]],
+ ["Targets",[["FL_ON","Formation liquidity","bool",true],["FL_C","Liquidity color","col",C_("#26A69A")],["PJ_ON","Projections","bool",false],["PJ_TP","Projection anchor","opt","Wick",["Wick","Body"]],["PJ_C","Projection color","col",C_("#9598A1")],["PJ_LV","Levels","str","-1, -2, -2.5, -4, -4.5"],["PJ_LB","Projection labels","bool",true]]],
+ ["HTF candles (right side)",[["HC_ON","Show","bool",true],["HC_N","Count","int",4],["HC_SZ","Size","opt","Small",["Tiny","Small","Normal","Large"]],["HC_OFF","Offset (bars)","int",10],["HC_BU","Body up","col",C_("#089981")],["HC_BD","Body down","col",C_("#F23645")],["HC_RU","Border up","col",C_("#089981")],["HC_RD","Border down","col",C_("#F23645")],["HC_WU","Wick up","col",C_("#787B86")],["HC_WD","Wick down","col",C_("#787B86")],["HC_TL","Time labels","bool",true]]],
+ ["HTF levels on your chart",[["HO_ON","HTF open","bool",true],["HO_C","HTF open color","col",C_("#B2B5BE")],["VL_ON","Vertical lines at HTF opens","bool",true],["VL_C","Vertical line color","col",C_("#787B86",.6)],["EQ_ON","Previous EQ","bool",true],["EQ_WH","EQ shown on","opt","Both",["Chart","HTF candles","Both"]],["EQ_C","EQ color","col",C_("#FFB74D",.55)],["LH_ON","Previous HTF high/low (L/H lines)","bool",false],["LH_C","L/H color","col",C_("#787B86")],["HL_KEEP","HTF candles kept on chart","int",4]]],
+ ["Info table",[["TB_ON","Show","bool",true],["TB_POS","Position","opt","Bottom right",["Top right","Bottom right","Bottom left","Top left"]],["TB_SZ","Text size","opt","Small",["Tiny","Small","Normal"]]]]];
+function tmDefaults(){const o={};TM_SCHEMA.forEach(([,f])=>f.forEach(x=>o[x[0]]=typeof x[3]==="object"?Object.assign({},x[3]):x[3]));return o}
+// chart-timeframe bars of another market, keyed by bar time, never past the replay position
+function tmCorr(id,tf,sess,t0){const ds=ensure(id);if(!ds||!ds.bars||!ds.bars.length)return null;const A=getAgg(id,tf,sess),idx=lastLE(ds.times,viewT());if(idx<0)return null;
+  const bL=A.bucketOf[idx],m=new Map();if(bL<0)return m;const s=Math.max(0,lastLE(A.agg,t0,"time"));
+  for(let b=s;b<bL;b++){const a=A.agg[b];m.set(a.time,{o:a.open,h:a.high,l:a.low,c:a.close})}
+  const a=A.agg[bL];let h=-Infinity,l=Infinity,c=a.open;for(let i=a.s;i<=idx;i++){if(!A.incl[i])continue;const x=ds.bars[i];if(x.h>h)h=x.h;if(x.l<l)l=x.l;c=x.c}m.set(a.time,{o:a.open,h,l,c});return m}
+function tmFindDs(name,cur){const n=String(name||"").toUpperCase().replace(/^.*:/,"").replace(/[^A-Z0-9]/g,"");if(!n)return null;
+  const all=Object.values(DS).filter(d=>d.id!==cur.id),norm=d=>(d.symbol+" "+d.id).toUpperCase().replace(/[^A-Z0-9 ]/g,"");
+  const pref=d=>(d.source===cur.source?0:1)+(d.source==="sample"?2:0);
+  const hit=all.filter(d=>norm(d).split(" ").some(w=>w===n||w==="LIVE"+n)||norm(d).replace(/ /g,"").includes(n)).sort((a,b)=>pref(a)-pref(b));return hit[0]||null}
+const tmKind=t=>{t=String(t).toUpperCase();return/100|NAS|NDX|USTEC|NQ/.test(t)?1:/500|SPX|SP5|ES1/.test(t)?2:/30|DJ|DOW|YM/.test(t)?3:0};
+const TM_FAM={1:/US100|NAS|NDX|USTEC|NQ/,2:/US500|SPX|SP500|USA500/,3:/US30|DJ|DOW|USA30/};
+function tmIdxDs(k,cur){const re=TM_FAM[k],c=Object.values(DS).filter(d=>d.id!==cur.id&&re.test((d.symbol+" "+d.id).toUpperCase().replace(/[^A-Z0-9]/g,"")));c.sort((a,b)=>(a.source===cur.source?0:1)-(b.source===cur.source?0:1)+((a.source==="sample")-(b.source==="sample"))*2);return c[0]||null}
+// Auto bias engine on lower-timeframe bars (RULEBOOK 9.1)
+function tmBias(bars,hm,TZ,C3MODE){const out=new Int8Array(bars.length);let pDk=null,pDw=null,pTd=null,wk=0,pKey=null,ld=0,dnO=null,upO=null,bc=null,b1=null,b0=null,dir=0,ext=null,oh=null,off=0;
+  for(let i=0;i<bars.length;i++){const x=bars[i],t=x.time,hr=Math.floor(t/3600);if(hr!==oh){oh=hr;off=tzOff(t,TZ)}const td=new Date((t+off+6*3600)*1000),dk=td.getUTCFullYear()*10000+td.getUTCMonth()*100+td.getUTCDate(),dw=td.getUTCDay()+1,TD=t+6*3600;
+    if(pDk==null||dk!==pDk){if(pDw==null||dw<=pDw||TD-pTd>6*86400)wk++;pDw=dw;pTd=TD;pDk=dk}
+    const md=td.getUTCHours()*60+td.getUTCMinutes(),key=hm>=10080?wk:hm===1440?dk:dk*1000+Math.floor(md/hm);
+    if(x.close<x.open){if(ld!==-1)dnO=x.open;ld=-1}else if(x.close>x.open){if(ld!==1)upO=x.open;ld=1}
+    if(pKey==null||key!==pKey){if(bc&&b1){const bullC2=bc.l<b1.l&&bc.c>b1.l&&bc.lIn,bearC2=bc.h>b1.h&&bc.c<b1.h&&bc.hIn;
+        const bullC3=b0&&b1.l<b0.l&&b1.c<=b0.l&&bc.l>=b1.l&&bc.c>(C3MODE==="Range"?b1.h:Math.max(b1.o,b1.c))&&(b1.lIn||b1.lAny);
+        const bearC3=b0&&b1.h>b0.h&&b1.c>=b0.h&&bc.h<=b1.h&&bc.c<(C3MODE==="Range"?b1.l:Math.min(b1.o,b1.c))&&(b1.hIn||b1.hAny);
+        if(bullC2||bullC3){dir=1;ext=bullC2?bc.l:b1.l}if(bearC2||bearC3){dir=-1;ext=bearC2?bc.h:b1.h}}
+      if(bc){b0=b1;b1=bc}bc={o:x.open,h:x.high,l:x.low,c:x.close,lSer:dnO,hSer:upO,lIn:false,lAny:false,hIn:false,hAny:false};pKey=key}
+    else{if(x.low<bc.l){bc.l=x.low;bc.lSer=dnO;bc.lIn=false}if(x.high>bc.h){bc.h=x.high;bc.hSer=upO;bc.hIn=false}bc.c=x.close}
+    if(!bc.lIn&&bc.lSer!=null&&x.close>bc.lSer)bc.lIn=true;if(!bc.hIn&&bc.hSer!=null&&x.close<bc.hSer)bc.hIn=true;
+    if(b1){if(!b1.lAny&&b1.lSer!=null&&bc.l>=b1.l&&x.close>b1.lSer)b1.lAny=true;if(!b1.hAny&&b1.hSer!=null&&bc.h<=b1.h&&x.close<b1.hSer)b1.hAny=true}
+    if(dir===1&&x.low<ext)dir=0;if(dir===-1&&x.high>ext)dir=0;out[i]=dir}
+  return out}
+function tmRun(p,P){
+  const v=p.view,n=v.length,ds=dsOf(p),c0=cfg(p),TZ=P.TZ||"America/New_York",tf=parseTf(c0.tf)||{unit:"m",sec:3600},CH=tf.sec,INTRA=tf.unit==="m";
+  const out={boxes:[],lines:[],labels:[],bg:[],panel:null,lastI:n-1};if(n<3)return out;
+  const last=n-1,CALC=+P.CALC||0,inwin=i=>CALC===0||i>=last-CALC;
+  const nn=x=>x!=null&&isFinite(x),LT=(a,b)=>nn(a)&&nn(b)&&a<b,GT=(a,b)=>nn(a)&&nn(b)&&a>b;
+  const GREY=C_("#787B86");
+  const mkLine=(x1,y1,x2,y2,col,st,w,ext)=>{const l={x1,y1,x2,y2,col,st:st||0,w:w||1,ext:ext||0,del:false};out.lines.push(l);return l};
+  const mkLabel=(x,y,txt,col,st,sz)=>{const b={x,y,txt,col,st:st||"left",sz:sz||"Tiny",del:false};out.labels.push(b);return b};
+  const mkBox=(x1,top,x2,bot,bg,border)=>{const b={x1,x2,top,bot,bg,border:border||null,del:false};out.boxes.push(b);return b};
+  const del=o=>{if(o)o.del=true};
+  const pad=x=>x<10?"0"+x:String(x),clock=(hh,mm)=>{if(P.CLOCK!=="12-hour")return pad(hh)+":"+pad(mm);const h=hh%12===0?12:hh%12;return h+(mm===0?"":":"+pad(mm))+(hh<12?" AM":" PM")};
+  const symName=s=>String(s).split(":").pop();
+  const tfName=m=>m>=10080?"W":m===1440?"D":m>=60?Math.floor(m/60)+"H":m+"m",chartName=()=>CH<60?CH+"s":tfName(CH/60);
+  // fractal pair
+  const AUTO_HTF={15:5,60:15,180:30,300:60,900:240,3600:1440,14400:10080},CUST={"5m":5,"15m":15,"30m":30,"1H":60,"4H":240,"Daily":1440,"Weekly":10080};
+  const HTF_MIN=P.FR_MODE==="Automatic"?(AUTO_HTF[CH]||0):(CUST[P.FR_HTF]||10080),HTF_OK=INTRA&&HTF_MIN>0&&HTF_MIN*60>CH&&(HTF_MIN*60)%CH===0,HM=Math.max(HTF_MIN,1);
+  // correlated markets
+  const CK=tmKind(ds.symbol+" "+ds.id),AUTO_OK=P.PAIRS==="Automatic"&&CK>0;
+  const d1=AUTO_OK?tmIdxDs(CK===1?2:1,ds):tmFindDs(P.SMT_S1,ds),d2=AUTO_OK?tmIdxDs(CK===3?2:3,ds):tmFindDs(P.SMT_S2,ds);
+  const SYM1=AUTO_OK?(CK===1?P.ES_S:P.NQ_S):P.SMT_S1,SYM2=AUTO_OK?(CK===3?P.ES_S:P.YM_S):P.SMT_S2,USE2=AUTO_OK?!!P.IDX3:!!P.SMT2_ON,INV1=AUTO_OK?false:!!P.SMT_I1,INV2=AUTO_OK?false:!!P.SMT_I2;
+  const needCorr=P.SMT_ON||P.PSP_ON,M1=needCorr&&d1?tmCorr(d1.id,c0.tf,c0.sess,v[0].time):null,M2=needCorr&&USE2&&d2?tmCorr(d2.id,c0.tf,c0.sess,v[0].time):null;let gotCorr=false;
+  const corr=(M,inv,t)=>{const a=M&&M.get(t);if(!a)return null;return inv?{o:-a.o,h:-a.l,l:-a.h,c:-a.c}:a};
+  // auto bias
+  const PAIR_LTF=["1m","1m","3m","5m","15m","1h","4h"],PAIR_HTF=[5,15,30,60,240,1440,10080],PAIR_LN=["15s","1m","3m","5m","15m","1H","4H"];
+  const AUTOM=P.BIAS==="Auto Bias 1"||P.BIAS==="Auto Bias 2",PI=PAIR_HTF.indexOf(HTF_MIN),ABI=PI<0?-1:P.BIAS==="Auto Bias 2"?(PI+2<=6?PI+2:-1):(PI+1<=6?PI+1:-1),AB_OK=AUTOM&&ABI>=0;
+  let biasAt=()=>0;
+  if(AB_OK){const ltf=PAIR_LTF[ABI],A=getAgg(ds.id,ltf,c0.sess),idx=lastLE(ds.times,viewT());if(idx>=0){const bL=A.bucketOf[idx],bars=A.agg.slice(0,bL+1),dir=tmBias(bars,PAIR_HTF[ABI],TZ,P.C3MODE);
+    biasAt=t=>{const j=lastLE(bars,t,"time");return j>0?dir[j-1]:0}}}
+  // time filter
+  const tw=[1,2,3].map(k=>({on:P["TW"+k+"_ON"],f:ttSessFn(P["TW"+k])})),TW_APPLY=P.TW_ON&&CH<=(+P.TW_BEL||15)*60;
+  // ----- state -----
+  let lastDir=0,dnRunOpen=null,dnRunBar=null,dnRunHigh=null,upRunOpen=null,upRunBar=null,upRunLow=null;
+  const swLows=[],swHighs=[],fvgs=[],pSwings=[];const hBull={active:false},hBear={active:false};
+  let prevKey=null,prevDow=null,prevTd=null,weekNo=0,prevHKEY=null;
+  let cur=null,pcur=null;const hist=[];
+  const hdraws=[];let hd=null;
+  const models=[];let mBull=null,mBear=null,potBull=null,potBear=null,lateBull=null,lateBear=null,lastTxt="-";
+  const liq=[],hpois=[];
+  const mCol=b=>b?P.M_BU:P.M_BE;
+  const fmtT=t=>{const o=tzOff(t,TZ);if(HTF_MIN>=10080){const d=new Date((t+6*3600+o)*1000);return pad(d.getUTCDate())+" "+TT_MN[d.getUTCMonth()]}if(HTF_MIN===1440){const d=new Date((t+6*3600+o)*1000);return TT_DN[d.getUTCDay()]}const d=new Date((t+o)*1000);return clock(d.getUTCHours(),d.getUTCMinutes())};
+  const delModel=m=>{[m.sweepLn,m.cisdLn,m.lb,m.smtLn,m.smtLb].forEach(del);m.tsAll.forEach(del);m.c4.forEach(del);m.pj.forEach(del);m.pjl.forEach(del)};
+  const finalize=c=>{c.closed=true;hist.push(c);if(hist.length>50)hist.shift();return c};
+  for(let i=0;i<n;i++){const b=v[i],t=b.time,o=b.open,h=b.high,l=b.low,c=b.close;const hr_=Math.floor(t/3600);if(hr_!==tmOH){tmOH=hr_;tmOff=tzOff(t,TZ)}const off=tmOff;
+    const ny=new Date((t+off)*1000),nm=ny.getUTCHours()*60+ny.getUTCMinutes(),td=new Date((t+off+6*3600)*1000),TD=t+6*3600;
+    const DAYKEY=td.getUTCFullYear()*10000+td.getUTCMonth()*100+td.getUTCDate(),NEWDAY=i===0||DAYKEY!==prevKey;prevKey=DAYKEY;const DOW=td.getUTCDay()+1;let NEWWEEK=false;
+    if(NEWDAY){NEWWEEK=prevDow==null||DOW<=prevDow||TD-prevTd>6*86400;prevDow=DOW;prevTd=TD}
+    // opposing runs
+    if(c<o){if(lastDir!==-1){dnRunOpen=o;dnRunBar=i;dnRunHigh=h}else dnRunHigh=Math.max(dnRunHigh,h);lastDir=-1}
+    else if(c>o){if(lastDir!==1){upRunOpen=o;upRunBar=i;upRunLow=l}else upRunLow=Math.min(upRunLow,l);lastDir=1}
+    // swing points
+    const sweep=(pts,isLow)=>{let hit=false;for(const q of pts)if(!q.used&&(isLow?l<q.price:h>q.price)){q.used=true;hit=true}return hit};
+    const sweptLow=sweep(swLows,true),sweptHigh=sweep(swHighs,false);
+    if(i>=2){const a=v[i-1],z=v[i-2];if(a.low<z.low&&a.low<l){swLows.push({price:a.low,bar:i-1,used:false});if(swLows.length>15)swLows.shift()}if(a.high>z.high&&a.high>h){swHighs.push({price:a.high,bar:i-1,used:false});if(swHighs.length>15)swHighs.shift()}}
+    // fair value gaps
+    const tap=bull=>{let hit=false;for(const g of fvgs)if(!g.dead&&!g.tapped&&g.bull===bull&&(bull?l<=g.top:h>=g.bot)){g.tapped=true;hit=true}return hit};
+    const tapBullGap=tap(true),tapBearGap=tap(false);
+    for(const g of fvgs)if(!g.dead){if(g.bull?c<g.bot:c>g.top)g.dead=true;else if(g.bx)g.bx.x2=i}
+    const newGap=(top,bot,bull)=>{const g={top,bot,bar:i-1,bull,bx:null,dead:false,tapped:false};if(P.FVG_ON&&inwin(i))g.bx=mkBox(i-1,top,i,bot,bull?P.FVG_BU:P.FVG_BE);fvgs.push(g);if(fvgs.length>30)del(fvgs.shift().bx)};
+    if(i>=2){if(l>v[i-2].high)newGap(l,v[i-2].high,true);if(h<v[i-2].low)newGap(v[i-2].low,h,false)}
+    // protected swings
+    const setExt=(H,bull)=>{H.ext=bull?l:h;H.extBar=i;H.ser=bull?dnRunOpen:upRunOpen;H.serBar=bull?dnRunBar:upRunBar;H.serExt=bull?dnRunHigh:upRunLow};
+    const hunt=(H,bull,reach)=>{let r=null;const lower=H.ext!=null&&(bull?l<H.ext:h>H.ext);
+      if(reach&&(!H.active||!lower)){H.active=true;setExt(H,bull)}else if(H.active&&lower)setExt(H,bull);
+      if(H.active&&+P.PS_MAXB>0&&i-H.extBar>+P.PS_MAXB)H.active=false;
+      if(H.active&&H.ser!=null&&(bull?c>H.ser:c<H.ser)){r={bull,price:H.ext,bar:H.extBar,ser:H.ser,serBar:H.serBar,cisdBar:i,serExt:H.serExt,ln:null,dot:null,broken:false};H.active=false}return r};
+    const newBullPS=hunt(hBull,true,sweptLow||tapBullGap),newBearPS=hunt(hBear,false,sweptHigh||tapBearGap);
+    for(const ps of pSwings)if(!ps.broken&&ps.cisdBar<i&&(ps.bull?l<ps.price:h>ps.price)){ps.broken=true;if(P.PS_HIDE){del(ps.dot);del(ps.ln)}else if(ps.dot)ps.dot.col=C_("#787B86",.7)}
+    // correlated bars
+    const k1=M1?corr(M1,INV1,t):null,k2=M2?corr(M2,INV2,t):null;if(k1)gotCorr=true;
+    // HTF candle engine
+    if(NEWWEEK)weekNo++;
+    const MOD=td.getUTCHours()*60+td.getUTCMinutes(),SECS=ny.getUTCSeconds(),OFFMIN=HTF_MIN>=1440?MOD:MOD%HM;
+    const HKEY=HTF_MIN>=10080?weekNo:HTF_MIN===1440?DAYKEY:DAYKEY*1000+Math.floor(MOD/HM),T0=HTF_MIN>=10080?t:t-OFFMIN*60-SECS,T1=HTF_MIN>=10080?null:T0+HM*60;
+    let justClosed=null;const NEWHTF=HTF_OK&&(i===0||HKEY!==prevHKEY);prevHKEY=HKEY;
+    if(HTF_OK){
+      if(NEWHTF){if(cur&&!cur.closed)justClosed=finalize(cur);pcur=hist.length?hist[hist.length-1]:null;cur={o,h,l,c,t:T0,tEnd:T1,b0:i,b1:i,hBar:i,lBar:i,closed:false,lSer:null,lSerBar:null,lSerExt:null,lCisd:null,hSer:null,hSerBar:null,hSerExt:null,hCisd:null,x1o:null,x1h:null,x1l:null,x1c:null,x2o:null,x2h:null,x2l:null,x2c:null}}
+      else if(cur){cur.c=c;cur.b1=i;if(h>cur.h){cur.h=h;cur.hBar=i}if(l<cur.l){cur.l=l;cur.lBar=i}}
+      if(cur&&!cur.closed){if(k1){cur.x1o=cur.x1o??k1.o;cur.x1h=cur.x1h==null?k1.h:Math.max(cur.x1h,k1.h);cur.x1l=cur.x1l==null?k1.l:Math.min(cur.x1l,k1.l);cur.x1c=k1.c}
+        if(k2){cur.x2o=cur.x2o??k2.o;cur.x2h=cur.x2h==null?k2.h:Math.max(cur.x2h,k2.h);cur.x2l=cur.x2l==null?k2.l:Math.min(cur.x2l,k2.l);cur.x2c=k2.c}}
+      if(cur&&!cur.closed){if(cur.lBar===i){cur.lSer=dnRunOpen;cur.lSerBar=dnRunBar;cur.lSerExt=dnRunHigh;cur.lCisd=null}if(cur.hBar===i){cur.hSer=upRunOpen;cur.hSerBar=upRunBar;cur.hSerExt=upRunLow;cur.hCisd=null}
+        if(cur.lCisd==null&&cur.lSer!=null&&c>cur.lSer)cur.lCisd=i;if(cur.hCisd==null&&cur.hSer!=null&&c<cur.hSer)cur.hCisd=i;
+        if(pcur){if(pcur.lCisd==null&&pcur.lSer!=null&&cur.l>=pcur.l&&c>pcur.lSer)pcur.lCisd=i;if(pcur.hCisd==null&&pcur.hSer!=null&&cur.h<=pcur.h&&c<pcur.hSer)pcur.hCisd=i}}
+      if(cur&&!cur.closed&&cur.tEnd!=null&&t+CH>=cur.tEnd&&i<last)justClosed=finalize(cur)}
+    // HTF levels on the chart
+    if(NEWHTF){hd=null;if(inwin(i)){hd={};if(P.VL_ON)hd.vl=mkLine(i,h,i,l,P.VL_C,2,1,1);if(P.HO_ON)hd.op=mkLine(i,o,i,o,P.HO_C,0);
+        if(pcur){if(P.EQ_ON&&P.EQ_WH!=="HTF candles"){const e=(pcur.h+pcur.l)/2;hd.eq=mkLine(i,e,i,e,P.EQ_C,1)}if(P.LH_ON){hd.hi=mkLine(i,pcur.h,i,pcur.h,P.LH_C,2);hd.lo=mkLine(i,pcur.l,i,pcur.l,P.LH_C,2)}}
+        hdraws.push(hd);if(hdraws.length>+P.HL_KEEP){const od=hdraws.shift();[od.vl,od.op,od.eq,od.hi,od.lo].forEach(del)}}}
+    if(hd)[hd.op,hd.eq,hd.hi,hd.lo].forEach(x=>{if(x)x.x2=i});
+    // ----- model helpers (closures over this bar) -----
+    const newModel=(bull,kind,sw,raid,lastC,potential)=>{const m={bull,kind,ext:bull?sw.l:sw.h,extBar:bull?sw.lBar:sw.hBar,cisd:bull?sw.lSer:sw.hSer,serBar:bull?sw.lSerBar:sw.hSerBar,cisdBar:bull?sw.lCisd:sw.hCisd,serExt:bull?sw.lSerExt:sw.hSerExt,raidLvl:bull?raid.l:raid.h,raidBar:bull?raid.lBar:raid.hBar,formBar:i,last:lastC,conts:0,dead:false,chain:true,lb:null,sweepLn:null,cisdLn:null,ts:null,tsAll:[],c4:[],smt:false,psp:false,contSmt:false,smtLn:null,smtLb:null,pj:[],pjl:[],eqLvl:null,eqCnt:0};
+      if(inwin(i)){const col=mCol(bull);if(P.SW_ON)m.sweepLn=mkLine(m.raidBar,m.raidLvl,i,m.raidLvl,P.SW_C,0);
+        if(m.cisd!=null&&m.serBar!=null&&m.cisdBar!=null)m.cisdLn=mkLine(m.serBar,m.cisd,m.cisdBar,m.cisd,col,potential?1:0,+P.M_W);
+        if(P.M_LBL)m.lb=mkLabel(m.extBar,m.ext,kind,col,bull?"up":"down",P.M_SZ)}return m};
+    const register=m=>{models.push(m);if(models.length>(+P.HIST+1)*2)delModel(models.shift())};
+    const tspot=(m,prev)=>{if(!(P.TS_ON&&inwin(i)&&cur))return null;const eq=(prev.h+prev.l)/2;
+      const lvl=m.bull?(m.cisd!=null&&m.cisd>eq?Math.min(cur.o,m.cisd):cur.o):(m.cisd!=null&&m.cisd<eq?Math.max(cur.o,m.cisd):cur.o);
+      if(m.bull?lvl>eq:lvl<eq){const bx=mkBox(i,m.bull?lvl:eq,i,m.bull?eq:lvl,m.bull?P.TS_BU:P.TS_BE);m.tsAll.push(bx);return bx}return null};
+    const c4Label=m=>{if(P.M_LBL&&inwin(i)){const y=m.bull?Math.min(cur.o,cur.l):Math.max(cur.o,cur.h);m.c4.push(mkLabel(i,y,"C4"+(m.contSmt?" +SMT":""),mCol(m.bull),m.bull?"up":"down",P.M_SZ))}};
+    const chainStep=(m,cc,before)=>{if(!m.dead&&m.chain&&m.last&&before&&before.t===m.last.t){const maxC=P.KEEPCH?999:m.kind==="C2"?1:0;if((m.bull?cc.c>m.last.h:cc.c<m.last.l)&&m.conts<maxC){m.last=cc;m.conts++}else m.chain=false}};
+    const eqCheck=m=>{if(+P.EQ_N>0&&!m.dead&&m.chain&&m.eqLvl!=null&&cur&&cur.t>m.last.t){const beyond=m.bull?c<m.eqLvl:c>m.eqLvl;m.eqCnt=beyond?m.eqCnt+1:0;if(m.eqCnt>=+P.EQ_N){m.chain=false;if(m.ts)m.ts.bg=C_("#787B86",.15);m.ts=null}}};
+    const checkDead=m=>{if(!m.dead&&i>m.formBar&&(m.bull?l<m.ext:h>m.ext)){m.dead=true;m.chain=false;m.ts=null;if(m.lb)m.lb.col=C_("#787B86",.8)}};
+    const xExt=(k,bull,w)=>w===1?(bull?k.x1l:k.x1h):(bull?k.x2l:k.x2h);
+    const smt=(a,bb,bull,w)=>{const xa=xExt(a,bull,w),xb=xExt(bb,bull,w);if(!nn(xa)||!nn(xb))return false;const ps=bull?bb.l<a.l:bb.h>a.h,xs=bull?xb<xa:xb>xa,deep=Math.abs((bull?bb.l:bb.h)-(bull?a.l:a.h))>=(+P.SMT_MIN||0);return ps!==xs&&(!ps||deep)};
+    const pspK=(k,w)=>{const xo=w===1?k.x1o:k.x2o,xc=w===1?k.x1c:k.x2c;return nn(xo)&&nn(xc)&&k.c!==k.o&&xc!==xo&&(k.c>k.o)!==(xc>xo)};
+    const proxyRaid=(a,bb,bull)=>{const held=bull?bb.l>=a.l:bb.h<=a.h,x1=bull?LT(xExt(bb,true,1),xExt(a,true,1)):GT(xExt(bb,false,1),xExt(a,false,1)),x2=USE2&&(bull?LT(xExt(bb,true,2),xExt(a,true,2)):GT(xExt(bb,false,2),xExt(a,false,2)));return P.SMT_PX&&P.SMT_ON&&held&&(x1||x2)};
+    const corrDeco=(m,K1,K2,K3)=>{const s1=P.SMT_ON&&smt(K1,K2,m.bull,1),s2=P.SMT_ON&&USE2&&smt(K1,K2,m.bull,2),cc1=P.SMT_ON&&K3&&smt(K2,K3,m.bull,1),cc2=P.SMT_ON&&USE2&&K3&&smt(K2,K3,m.bull,2);
+      const psp=P.PSP_ON&&((P.PSP_MD!=="C2"&&(pspK(K1,1)||(USE2&&pspK(K1,2))))||(P.PSP_MD!=="C1"&&(pspK(K2,1)||(USE2&&pspK(K2,2)))));
+      const rev=s1||s2,con=cc1||cc2,who=(s1||cc1?symName(SYM1):"")+(s2||cc2?(s1||cc1?" ":"")+symName(SYM2):"");m.smt=!!(rev||con);m.psp=!!psp;if(m.lb)m.lb.txt=m.kind+(psp?"+PSP":"");
+      if(m.smt&&inwin(i)){const a=rev?K1:K2,bb=rev?K2:K3,xA=m.bull?a.lBar:a.hBar,yA=m.bull?a.l:a.h,xB=m.bull?bb.lBar:bb.hBar,yB=m.bull?bb.l:bb.h;m.smtLn=mkLine(xA,yA,xB,yB,P.SMT_C,0);if(P.SMT_LB)m.smtLb=mkLabel(Math.round((xA+xB)/2),(yA+yB)/2,"SMT "+who,P.SMT_C,"none","Tiny")}};
+    const contSmt=(m,cc,before)=>{if(P.SMT_ON&&m.kind==="C2"&&m.chain&&!m.dead&&before&&m.last.t===before.t)m.contSmt=smt(before,cc,m.bull,1)||(USE2&&smt(before,cc,m.bull,2))};
+    const formLiq=(m,jC1)=>{const hn=hist.length;if(!(P.FL_ON&&inwin(i)&&jC1>=0&&jC1<hn))return;
+      for(let j=jC1;j>=Math.max(0,jC1-2);j--){const k=hist[j],lvl=m.bull?k.h:k.l;let fresh=true;for(let q=j+1;q<=hn-1;q++){const z=hist[q];if(m.bull?z.h>lvl:z.l<lvl)fresh=false}
+        if(fresh&&cur&&!cur.closed&&(m.bull?cur.h>lvl:cur.l<lvl))fresh=false;
+        if(fresh){liq.push({ln:mkLine(m.bull?k.hBar:k.lBar,lvl,i,lvl,P.FL_C,2),price:lvl,isHigh:m.bull,done:false});while(liq.length>(+P.HIST+1)*6)del(liq.shift().ln)}}};
+    const proj=m=>{const anchor=P.PJ_TP==="Wick"?m.serExt:m.cisd;if(!(P.PJ_ON&&inwin(i)&&anchor!=null&&m.ext!=null))return;const rng=Math.abs(anchor-m.ext);if(!(rng>0))return;const x2=i+10;
+      String(P.PJ_LV).split(",").forEach(s=>{const k=parseFloat(s.trim());if(!isFinite(k))return;const lvl=m.bull?anchor+Math.abs(k)*rng:anchor-Math.abs(k)*rng;m.pj.push(mkLine(m.extBar,lvl,x2,lvl,P.PJ_C,1));if(P.PJ_LB)m.pjl.push(mkLabel(x2,lvl,String(k),P.PJ_C,"left","Tiny"))})};
+    const finish=(m,jC1)=>{const old=m.bull?mBull:mBear;if(old){old.pj.forEach(del);old.pjl.forEach(del);old.pj=[];old.pjl=[]}for(const lv of liq)if(lv.isHigh===m.bull&&!lv.done){del(lv.ln);lv.done=true}formLiq(m,jC1);proj(m)};
+    const poiOk=(bull,sw)=>hpois.some(q=>q.bull===bull&&q.t<sw.t&&(q.endT==null||q.endT>=sw.t)&&(q.isGap?(bull?sw.l<=q.top:sw.h>=q.bot):(bull?sw.l<q.top:sw.h>q.top)));
+    const poi=(bull,sw)=>P.POI_MD==="Raid of candle 1"||poiOk(bull,sw);
+    const clean=(cb,eb)=>+P.M_MAXB===0||(cb!=null&&eb!=null&&cb-eb<=+P.M_MAXB);
+    // strict POIs from closed HTF candles
+    if(justClosed){const hc=justClosed,hn=hist.length;for(const q of hpois)if(q.endT==null){const gone=q.isGap?(q.bull?hc.c<q.bot:hc.c>q.top):(q.bull?hc.l<q.top:hc.h>q.top);if(gone)q.endT=hc.t}
+      if(hn>=3){const h1=hist[hn-2],h0=hist[hn-3];if(h1.l<h0.l&&h1.l<hc.l)hpois.push({bull:true,isGap:false,top:h1.l,bot:h1.l,t:hc.t,endT:null});if(h1.h>h0.h&&h1.h>hc.h)hpois.push({bull:false,isGap:false,top:h1.h,bot:h1.h,t:hc.t,endT:null});
+        if(hc.l>h0.h)hpois.push({bull:true,isGap:true,top:hc.l,bot:h0.h,t:hc.t,endT:null});if(hc.h<h0.l)hpois.push({bull:false,isGap:true,top:h0.l,bot:hc.h,t:hc.t,endT:null})}
+      while(hpois.length>60)hpois.shift()}
+    // bias + time filter
+    const AUTO=AB_OK?biasAt(t):0,BIASDIR=P.BIAS==="Bullish"?1:P.BIAS==="Bearish"?-1:AB_OK?AUTO:0,AB_OPEN=(AUTOM&&!AB_OK)||(AB_OK&&BIASDIR===0&&P.BIAS_NO==="Show both");
+    const allowBull=P.BIAS==="Neutral"||BIASDIR===1||AB_OPEN,allowBear=P.BIAS==="Neutral"||BIASDIR===-1||AB_OPEN;
+    const timeOk=!TW_APPLY||tw.some(w=>w.on&&w.f(nm));
+    if(HTF_OK&&cur){
+      if(potBull&&potBull.extBar!==cur.lBar){delModel(potBull);potBull=null}if(potBear&&potBear.extBar!==cur.hBar){delModel(potBear);potBear=null}
+      if(P.EARLY&&P.SHOW_C2&&pcur&&timeOk){
+        if(allowBull&&!potBull&&(cur.l<pcur.l||proxyRaid(pcur,cur,true))&&cur.lCisd===i&&poi(true,cur)&&clean(cur.lCisd,cur.lBar)){potBull=newModel(true,"C2?",cur,pcur,cur,true);corrDeco(potBull,pcur,cur,null)}
+        if(allowBear&&!potBear&&(cur.h>pcur.h||proxyRaid(pcur,cur,false))&&cur.hCisd===i&&poi(false,cur)&&clean(cur.hCisd,cur.hBar)){potBear=newModel(false,"C2?",cur,pcur,cur,true);corrDeco(potBear,pcur,cur,null)}}
+      if(potBull&&potBull.sweepLn)potBull.sweepLn.x2=i;if(potBear&&potBear.sweepLn)potBear.sweepLn.x2=i;
+      const late=(L,bull)=>{if(!L||L.t===cur.t)return L;if(bull?cur.l<L.l:cur.h>L.h)return null;
+        if((bull?L.lCisd:L.hCisd)===i&&(bull?allowBull:allowBear)&&timeOk&&clean(bull?L.lCisd:L.hCisd,bull?L.lBar:L.hBar)){const raid=hist.length>=2?hist[hist.length-2]:L;const m=newModel(bull,"C2",L,raid,L,false);corrDeco(m,raid,L,null);register(m);finish(m,hist.length-2);
+          if(bull)mBull=m;else mBear=m;m.ts=tspot(m,L);m.eqLvl=(L.h+L.l)/2;lastTxt=(bull?"Bull":"Bear")+" C2 (late) "+fmtT(L.t);return null}return L};
+      lateBull=late(lateBull,true);lateBear=late(lateBear,false)}
+    if(justClosed){const cc=justClosed,hn=hist.length,b1=hn>=2?hist[hn-2]:null,b0=hn>=3?hist[hn-3]:null;
+      if(potBull){delModel(potBull);potBull=null}if(potBear){delModel(potBear);potBear=null}
+      if(lateBull&&lateBull.t!==cc.t)lateBull=null;if(lateBear&&lateBear.t!==cc.t)lateBear=null;
+      if(mBull){contSmt(mBull,cc,b1);chainStep(mBull,cc,b1);mBull.ts=null}if(mBear){contSmt(mBear,cc,b1);chainStep(mBear,cc,b1);mBear.ts=null}
+      if(b1){let nb=null,ns=null;
+        if(P.SHOW_C2&&(cc.l<b1.l||proxyRaid(b1,cc,true))&&cc.c>b1.l&&poi(true,cc)){if(cc.lCisd!=null&&cc.lCisd<=cc.b1&&clean(cc.lCisd,cc.lBar)){nb=newModel(true,"C2",cc,b1,cc,false);corrDeco(nb,b1,cc,null)}else if(P.LATE_ON)lateBull=cc}
+        if(P.SHOW_C3&&b0&&b1.l<b0.l&&b1.c<=b0.l&&cc.l>=b1.l&&cc.c>(P.C3MODE==="Range"?b1.h:Math.max(b1.o,b1.c))&&b1.lCisd!=null&&b1.lCisd<=cc.b1&&poi(true,b1)&&clean(b1.lCisd,b1.lBar)){if(nb)delModel(nb);nb=newModel(true,"C3",b1,b0,cc,false);corrDeco(nb,b0,b1,cc)}
+        if(P.SHOW_C2&&(cc.h>b1.h||proxyRaid(b1,cc,false))&&cc.c<b1.h&&poi(false,cc)){if(cc.hCisd!=null&&cc.hCisd<=cc.b1&&clean(cc.hCisd,cc.hBar)){ns=newModel(false,"C2",cc,b1,cc,false);corrDeco(ns,b1,cc,null)}else if(P.LATE_ON)lateBear=cc}
+        if(P.SHOW_C3&&b0&&b1.h>b0.h&&b1.c>=b0.h&&cc.h<=b1.h&&cc.c<(P.C3MODE==="Range"?b1.l:Math.min(b1.o,b1.c))&&b1.hCisd!=null&&b1.hCisd<=cc.b1&&poi(false,b1)&&clean(b1.hCisd,b1.hBar)){if(ns)delModel(ns);ns=newModel(false,"C3",b1,b0,cc,false);corrDeco(ns,b0,b1,cc)}
+        if(nb){if(allowBull&&timeOk){register(nb);finish(nb,nb.kind==="C3"?hn-3:hn-2);mBull=nb;lastTxt="Bull "+nb.kind+" "+fmtT(cc.t)}else delModel(nb)}
+        if(ns){if(allowBear&&timeOk){register(ns);finish(ns,ns.kind==="C3"?hn-3:hn-2);mBear=ns;lastTxt="Bear "+ns.kind+" "+fmtT(cc.t)}else delModel(ns)}}}
+    if(NEWHTF&&cur&&pcur){for(const m of[mBull,mBear])if(m&&!m.dead&&m.chain&&m.last.t===pcur.t&&(m.conts===0||P.SHOW_C4)){m.ts=tspot(m,pcur);m.eqLvl=(pcur.h+pcur.l)/2;m.eqCnt=0;if(m.conts>0)c4Label(m)}}
+    for(const m of[mBull,mBear])if(m){checkDead(m);eqCheck(m);if(m.ts)m.ts.x2=i}
+    // protected swings shown with a live model (or all in check mode)
+    const psQual=(ps,m)=>m&&ps.bull===m.bull&&!m.dead&&ps.cisdBar>m.cisdBar&&ps.bar>m.extBar;
+    const psShow=ps=>P.PS_SHOW==="All"||(P.PS_SHOW==="Model only"&&(psQual(ps,ps.bull?mBull:mBear)||psQual(ps,ps.bull?potBull:potBear)));
+    for(const ps of[newBullPS,newBearPS])if(ps){if(psShow(ps)&&inwin(i)){const col=ps.bull?P.PS_BU:P.PS_BE;ps.ln=mkLine(ps.serBar,ps.ser,i,ps.ser,col,0,+P.PS_W);ps.dot=mkLabel(ps.bar,ps.price,"",col,"circle")}
+      pSwings.push(ps);if(pSwings.length>(+P.PS_KEEP)*2){const od=pSwings.shift();del(od.ln);del(od.dot)}}
+    // formation liquidity upkeep
+    for(const lv of liq){if(lv.done)continue;lv.ln.x2=i;const hit=lv.isHigh?h>lv.price:l<lv.price;if(hit&&P.SWEPT!=="Keep extending"){lv.done=true;if(P.SWEPT==="Delete")del(lv.ln);else lv.ln.st=2}}
+  }
+  // HTF candles on the right
+  if(HTF_OK&&P.HC_ON&&cur){const cs=[],curOpen=!cur.closed,need=curOpen?+P.HC_N-1:+P.HC_N;for(let k=Math.max(0,hist.length-need);k<hist.length;k++)cs.push(hist[k]);if(curOpen)cs.push(cur);
+    const minL=Math.min(...cs.map(k=>k.l)),w={Tiny:2,Normal:6,Large:8}[P.HC_SZ]||4,x0=last+(+P.HC_OFF);
+    cs.forEach((k,j)=>{const xl=x0+j*(w+2),xm=xl+Math.floor(w/2),up=k.c>=k.o;mkLine(xm,k.h,xm,k.l,up?P.HC_WU:P.HC_WD,0);mkBox(xl,Math.max(k.o,k.c),xl+w,Math.min(k.o,k.c),up?P.HC_BU:P.HC_BD,up?P.HC_RU:P.HC_RD);
+      if(P.HC_TL)mkLabel(xm,minL,fmtT(k.t),C_("#787B86"),"up","Tiny");
+      if(P.EQ_ON&&P.EQ_WH!=="Chart"&&j>0){const pc=cs[j-1],e=(pc.h+pc.l)/2;mkLine(xl-1,e,xl+w+1,e,P.EQ_C,1)}})}
+  // info table
+  if(P.TB_ON){const tc="#D1D4DC",dim="rgba(209,212,220,.6)",rows=[];const colOf=x=>ttCol(x);
+    rows.push(["Symbol",ds.symbol.replace(" · Live","")+" "+chartName(),tc],["Fractal",HTF_OK?tfName(HTF_MIN)+" -> "+chartName():"not supported",HTF_OK?tc:"#F23645"]);
+    let cd="-";if(HTF_OK&&cur&&cur.tEnd!=null){const now=liveOn?Date.now()/1000:viewT(),left=cur.tEnd-now;if(left>0){const s=Math.floor(left),hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;cd=(hh>0?hh+":":"")+pad(mm)+":"+pad(ss)}else cd="closed"}
+    rows.push(["HTF closes in",cd,tc],["Last model",lastTxt,/^Bull/.test(lastTxt)?colOf(P.M_BU):/^Bear/.test(lastTxt)?colOf(P.M_BE):tc]);
+    const lastBias=AB_OK?biasAt(v[last].time):0,BD=P.BIAS==="Bullish"?1:P.BIAS==="Bearish"?-1:AB_OK?lastBias:0;
+    const bTxt=P.BIAS==="Neutral"?"Neutral":P.BIAS==="Bullish"?"Bullish (manual)":P.BIAS==="Bearish"?"Bearish (manual)":!AB_OK?"Auto: no higher pair":(BD===1?"Bullish":BD===-1?"Bearish":"No live model")+" ("+tfName(PAIR_HTF[ABI])+" -> "+PAIR_LN[ABI]+")";
+    rows.push(["Bias",bTxt,BD===1?colOf(P.M_BU):BD===-1?colOf(P.M_BE):tc]);
+    rows.push(["SMT / PSP with",!needCorr?"off":symName(SYM1)+(USE2?", "+symName(SYM2):"")+(gotCorr?"":" (no data)"),gotCorr||!needCorr?tc:"#F23645"]);
+    const live=(H,L,O,C,PH,PL)=>!nn(H)||!nn(PH)?"no data":(H>PH?"taken":"held")+" / "+(L<PL?"taken":"held")+" / "+(C>=O?"bull":"bear");
+    if(HTF_OK&&cur&&pcur){rows.push(["This "+tfName(HTF_MIN)+" vs previous","high / low / colour",dim],[ds.symbol.replace(" · Live",""),live(cur.h,cur.l,cur.o,cur.c,pcur.h,pcur.l),tc]);
+      if(needCorr){rows.push([symName(SYM1),live(cur.x1h,cur.x1l,cur.x1o,cur.x1c,pcur.x1h,pcur.x1l),tc]);if(USE2)rows.push([symName(SYM2),live(cur.x2h,cur.x2l,cur.x2o,cur.x2c,pcur.x2h,pcur.x2l),tc])}}
+    const wick=(O,H,L,C)=>{const r=H-L,wk=C>=O?Math.min(O,C)-L:H-Math.max(O,C),pct=r>0?Math.round(wk/r*100):0;return r<=0?"-":(pct<=+P.WK_S?"small ":pct>=+P.WK_L?"large ":"medium ")+pct+"%"};
+    if(HTF_OK&&cur)rows.push(["Opposing wick",(pcur?"prev "+wick(pcur.o,pcur.h,pcur.l,pcur.c)+" / ":"")+"now "+wick(cur.o,cur.h,cur.l,cur.c),tc]);
+    if(!HTF_OK)rows.push(["Use a 1m, 3m, 5m, 15m, 1H or 4H chart, or a Custom HTF above the chart timeframe","","#F23645"]);
+    out.panel={rows,pos:P.TB_POS,sz:{Tiny:"Small",Small:"Small",Normal:"Normal"}[P.TB_SZ]||"Small",dark:true}}
+  out.lines=out.lines.filter(x=>!x.del);out.boxes=out.boxes.filter(x=>!x.del);out.labels=out.labels.filter(x=>!x.del);return out}
+
+const PINE={ttfm:{run:(p,P)=>ttRun(p,P),defs:()=>ttDefaults(),schema:()=>TT_SCHEMA,name:"TTFM Levels"},ttm:{run:(p,P)=>tmRun(p,P),defs:()=>tmDefaults(),schema:()=>TM_SCHEMA,name:"TTFM Model"}};
+function ttGet(p,ind){const v=p.view,n=v.length,D=PINE[ind.type];if(!n||!D)return null;const lb=v[n-1],k=p.start+"|"+n+"|"+lb.time+"|"+lb.high+"|"+lb.low+"|"+lb.close+"|"+cfg(p).tf+"|"+cfg(p).ds+"|"+JSON.stringify(ind.params)+(ind.type==="ttm"?"|"+Math.floor((liveOn?Date.now()/1000:viewT())):"");
+  if(ind._tk!==k){ind._tk=k;try{ind._to=D.run(p,Object.assign(D.defs(),ind.params))}catch(e){ind._to=null;console.error(e);if(!ind._err){ind._err=1;toast(D.name+": "+e.message)}}}return ind._to}
+function drawTTFM(p,g,pw,ph){if(selectMode)return;const L=cfg(p).ind.filter(i=>PINE[i.type]&&!i.hidden);if(!L.length)return;
+  const ts=p.chart.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=pr=>p.candle.priceToCoordinate(pr),bw=Math.max(1,(X(10)-X(0))/10),c=chartColors(),FS={Tiny:9,Small:11,Normal:12};const corner={};
   L.forEach(ind=>{const o=ttGet(p,ind);if(!o)return;g.save();
-    // RTH shade
     let run=null;const flush=()=>{if(run){const x1=X(run[0])-bw/2,x2=X(run[1])+bw/2;if(x2>0&&x1<pw){g.fillStyle=ttCol(run[2]);g.fillRect(x1,0,x2-x1,ph)}run=null}};
     o.bg.forEach(([i,col])=>{if(run&&i===run[1]+1)run[1]=i;else{flush();run=[i,i,col]}});flush();
     o.boxes.forEach(b=>{const x1=X(b.x1),x2=X(b.x2),y1=Y(b.top),y2=Y(b.bot);if(x1==null||x2==null||y1==null||y2==null||x2<0||x1>pw)return;
-      g.fillStyle=ttCol(b.bg);g.fillRect(x1,y1,x2-x1,y2-y1);g.strokeStyle=ttCol(b.border);g.lineWidth=1;g.setLineDash([]);g.strokeRect(x1+.5,y1+.5,x2-x1,y2-y1);
+      g.fillStyle=ttCol(b.bg);g.fillRect(x1,y1,Math.max(1,x2-x1),y2-y1);if(b.border){g.strokeStyle=ttCol(b.border);g.lineWidth=1;g.setLineDash([]);g.strokeRect(Math.round(x1)+.5,Math.round(y1)+.5,Math.max(1,x2-x1),y2-y1)}
       if(b.txt){g.fillStyle=ttCol(b.tcol);g.font=(b.tiny?"9px ":"10px ")+FN;g.textBaseline="top";g.textAlign=b.al==="rt"?"right":"left";g.fillText(b.txt,b.al==="rt"?x2-3:x1+3,y1+2)}});
-    o.lines.forEach(l=>{let x1=X(l.x1),x2=X(l.x2);const y1=Y(l.y1),y2=Y(l.y2);if(x1==null||x2==null)return;
+    o.lines.forEach(l=>{const x1=X(l.x1),x2=X(l.x2),y1=Y(l.y1),y2=Y(l.y2);if(x1==null||x2==null)return;
       g.strokeStyle=ttCol(l.col);g.lineWidth=l.w;g.setLineDash(l.st===1?[6,4]:l.st===2?[2,3]:[]);g.beginPath();
-      if(l.ext){g.moveTo(x1+.5,0);g.lineTo(x1+.5,ph)}else{if(y1==null||y2==null||Math.max(x1,x2)<0||Math.min(x1,x2)>pw)return;g.moveTo(x1,Math.round(y1)+.5);g.lineTo(x2,Math.round(y2)+.5)}g.stroke()});
-    g.setLineDash([]);const fs={Tiny:9,Small:10,Normal:12}[ind.params.LBL_SZ||"Tiny"]||9;g.font=fs+"px "+FN;g.textBaseline="middle";g.textAlign="left";
-    const place=(l,x)=>{const y=Y(l.y);if(y==null||x>pw)return;g.fillStyle=ttCol(l.col);g.fillText(l.txt,x,y)};
-    o.labels.filter(l=>!l.merge).forEach(l=>{const x=X(l.x);if(x!=null)place(l,x+4)});
-    const m=o.labels.filter(l=>l.merge).sort((a,b)=>a.y-b.y),x0=X(o.lastI)+4;let head=null,off=0;
-    m.forEach(l=>{if(head==null||l.y-head>=o.tol){head=l.y;off=0}place(l,x0+off);off+=g.measureText(l.txt).width+10});
-    if(o.panel){const f={Small:10,Normal:11.5,Large:14}[o.panel.sz]||11.5;g.font=f+"px "+FN;const rh=f+8,w1=Math.max(...o.panel.rows.map(r=>g.measureText(r[0]).width)),w2=Math.max(...o.panel.rows.map(r=>g.measureText(r[1]).width)),W=w1+w2+28,Hh=rh*o.panel.rows.length+6;
-      const pos=o.panel.pos,px=/right/.test(pos)?pw-W-10:10,py=/Top/.test(pos)?10:ph-Hh-10;
-      g.fillStyle=hexA(c.bg,.85);g.fillRect(px,py,W,Hh);g.strokeStyle=hexA(c.fg,.2);g.strokeRect(px+.5,py+.5,W,Hh);
-      o.panel.rows.forEach((r,k)=>{g.fillStyle=r[2]?"#F23645":c.fg;g.fillText(r[0],px+9,py+3+rh*k+rh/2);g.fillText(r[1],px+19+w1,py+3+rh*k+rh/2)})}
+      if(l.ext){g.moveTo(Math.round(x1)+.5,0);g.lineTo(Math.round(x1)+.5,ph)}else{if(y1==null||y2==null||Math.max(x1,x2)<0||Math.min(x1,x2)>pw)return;const hz=y1===y2;g.moveTo(x1,hz?Math.round(y1)+.5:y1);g.lineTo(x2,hz?Math.round(y2)+.5:y2)}g.stroke()});
+    g.setLineDash([]);g.textBaseline="middle";
+    const place=(l,x)=>{const y=Y(l.y);if(y==null||x==null||x>pw+40)return;const fs=FS[l.sz]||9;g.font=fs+"px "+FN;g.fillStyle=ttCol(l.col);
+      if(l.st==="circle"){g.beginPath();g.arc(x,y,3.5,0,7);g.fill();return}
+      if(l.st==="up"){g.textAlign="center";g.fillText(l.txt,x,y+fs*.6+6)}else if(l.st==="down"){g.textAlign="center";g.fillText(l.txt,x,y-fs*.6-6)}else if(l.st==="none"){g.textAlign="center";g.fillText(l.txt,x,y)}else{g.textAlign="left";g.fillText(l.txt,x+4,y)}};
+    o.labels.filter(l=>!l.merge).forEach(l=>place(l,X(l.x)));
+    const m=o.labels.filter(l=>l.merge).sort((a,b)=>a.y-b.y),x0=X(o.lastI);let head=null,off=0;
+    m.forEach(l=>{if(head==null||l.y-head>=o.tol){head=l.y;off=0}place(l,x0+off);g.font=(FS[l.sz]||9)+"px "+FN;off+=g.measureText(l.txt).width+10});
+    if(o.panel){const P0=o.panel,f={Small:10,Normal:11.5,Large:14}[P0.sz]||11.5;g.font=f+"px "+FN;g.textAlign="left";const rh=f+8,w1=Math.max(...P0.rows.map(r=>g.measureText(r[0]).width)),w2=Math.max(...P0.rows.map(r=>g.measureText(r[1]).width)),W=w1+w2+28,Hh=rh*P0.rows.length+6;
+      const pos=P0.pos,used=corner[pos]||0,px=/right/.test(pos)?pw-W-10:10,py=/Top/.test(pos)?10+used:ph-Hh-10-used;corner[pos]=used+Hh+6;
+      g.fillStyle=P0.dark?"rgba(19,23,34,.85)":hexA(c.bg,.85);g.fillRect(px,py,W,Hh);g.strokeStyle=P0.dark?"rgba(120,123,134,.3)":hexA(c.fg,.2);g.strokeRect(px+.5,py+.5,W,Hh);
+      P0.rows.forEach((r,k)=>{const col=r[2]===true?"#F23645":typeof r[2]==="string"?r[2]:P0.dark?"#D1D4DC":c.fg;const y=py+3+rh*k+rh/2;g.textAlign="left";g.fillStyle=P0.dark?(r[2]==="rgba(209,212,220,.6)"?r[2]:"#D1D4DC"):c.fg;g.fillText(r[0],px+9,y);g.fillStyle=col;g.textAlign="right";g.fillText(r[1],px+W-9,y)})}
     g.restore()})}
-function ttEditor(p,k){const ind=cfg(p).ind[k],P=Object.assign(ttDefaults(),ind.params);let tab=0;
+function ttEditor(p,k){const ind=cfg(p).ind[k],D=PINE[ind.type],SC=D.schema(),P=Object.assign(D.defs(),ind.params);
   const field=([key,lbl,type,,opts])=>{const v=P[key],id="tt_"+key;
     if(type==="bool")return'<label class="frow tt-chk"><span><input type="checkbox" data-tt="'+key+'"'+(v?" checked":"")+'> '+esc(lbl)+"</span></label>";
     if(type==="col")return'<div class="frow"><span>'+esc(lbl)+"</span>"+cbtn('data-ttc="'+key+'"',v.c,lbl,v.op)+"</div>";
     if(type==="opt")return'<div class="frow"><label for="'+id+'">'+esc(lbl)+'</label><select id="'+id+'" data-tt="'+key+'">'+opts.map(o=>"<option"+(o===v?" selected":"")+">"+esc(o)+"</option>").join("")+"</select></div>";
     return'<div class="frow"><label for="'+id+'">'+esc(lbl)+'</label><input id="'+id+'" data-tt="'+key+'" data-ty="'+type+'" '+(type==="int"||type==="num"?'type="number" step="'+(type==="int"?1:"any")+'"':'type="text"')+' value="'+esc(v)+'" style="width:130px"></div>'};
-  modal('<h3>Levels settings <button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="tt-body">'+TT_SCHEMA.map(([g,f])=>'<details class="tt-grp"'+(g==="General"?" open":"")+"><summary>"+esc(g)+"</summary>"+f.map(field).join("")+"</details>").join("")+'</div><div class="inl"><button class="btn ghost" id="ttReset">Reset settings</button><span class="grow"></span><button class="btn" data-close>Cancel</button><button class="btn solid" id="ttOk">Ok</button></div>');
+  modal('<h3>'+esc(D.name)+' settings <button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="tt-body">'+SC.map(([g,f],gi)=>'<details class="tt-grp"'+(gi===0?" open":"")+"><summary>"+esc(g)+"</summary>"+f.map(field).join("")+"</details>").join("")+'</div><div class="inl"><button class="btn ghost" id="ttReset">Reset settings</button><span class="grow"></span><button class="btn" data-close>Cancel</button><button class="btn solid" id="ttOk">Ok</button></div>');
   const dlg=$("dialog");dlg.querySelectorAll("[data-ttc]").forEach(b=>b.onclick=()=>{const key=b.dataset.ttc;colorPop(b,{color:P[key].c,op:P[key].op,opacity:true},(c,op)=>{P[key]={c,op};b.querySelector("span").style.background=c;b.querySelector("span").style.opacity=op})});
-  $("ttReset").onclick=()=>{ind.params=ttDefaults();ind._tk=null;closeModal();ttEditor(p,k)};
+  $("ttReset").onclick=()=>{ind.params=D.defs();ind._tk=null;closeModal();ttEditor(p,k)};
   $("ttOk").onclick=()=>{dlg.querySelectorAll("[data-tt]").forEach(i=>{const key=i.dataset.tt;if(i.type==="checkbox")P[key]=i.checked;else if(i.dataset.ty==="int"||i.dataset.ty==="num"){const n=+i.value;if(isFinite(n))P[key]=i.dataset.ty==="int"?Math.round(n):n}else P[key]=i.value});
     ind.params=P;ind._tk=null;ind._err=0;p.dirty=true;renderLegends();save();closeModal()}}
 
+let tmOH=null,tmOff=0;
 IND.ttfm={name:"TTFM Levels",desc:"Kill zones, RTH, PDH/PDL, PWH/PWL, opens, gaps, daily ATR, Flout/CBDR",params:ttDefaults(),calc:()=>[]};
+IND.ttm={name:"TTFM Model",desc:"Fractal model C2/C3/C4, CISD, T-Spot, SMT/PSP, HTF candles",params:tmDefaults(),calc:()=>[]};
 const _lsave=save;save=function(){_lsave();if(liveOn)liveSave()};
 function boot2(){setTimeout(warmAgg,2500);
 const st0=load(LS);
