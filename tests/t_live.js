@@ -45,8 +45,8 @@ let calls=[];
  r=await pg.evaluate(()=>{const d=window.__rd.DS['LIVE:US100'];return{n:d.bars.length,last:d.bars[d.bars.length-1].c}});ok(r.last===21500,'new minute appended');
  for(let k=2;k<8;k++)send(lastT+60*k,21500+k);await pg.waitForTimeout(300);
  r=await pg.evaluate(()=>{const p=window.__rd.panes[0];return p.view[p.view.length-1].close});ok(r===21507,'5m candle follows stream ('+r+')');
- wsRef.send(JSON.stringify({destination:'quote',payload:{epic:'US100',bid:21507.2,ofr:21508.1,timestamp:Date.now()}}));await pg.waitForTimeout(300);
- ok(/21507/.test(await pg.textContent('#liveTxt')),'quote in chip: '+await pg.textContent('#liveTxt'));
+ wsRef.send(JSON.stringify({destination:'quote',payload:{epic:'US100',bid:21507.2,ofr:21508.1,timestamp:(lastT+7*60+30)*1000}}));await pg.waitForTimeout(300);
+ await pg.waitForTimeout(1200);await pg.screenshot({path:'/home/claude/t/cd.png',clip:{x:900,y:60,width:600,height:500}});r=await pg.evaluate(()=>{const b=window.__rd.DS['LIVE:US100'].bars;return b[b.length-1]});console.log('lastbar',JSON.stringify(r));ok(r.c===21507.2,'quote moves live candle');ok(/21507/.test(await pg.textContent('#liveTxt')),'quote in chip: '+await pg.textContent('#liveTxt'));
  // drawing on live chart persists
  const n0=await pg.evaluate(()=>{const r=window.__rd;r.setTool('hline');return(r.G.drawings['LIVE:US100']||[]).length});
  const bx=await pg.evaluate(()=>{const e=window.__rd.panes[0].chartEl.getBoundingClientRect();return{x:e.left+300,y:e.top+200}});

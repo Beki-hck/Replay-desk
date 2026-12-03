@@ -1184,7 +1184,7 @@ function drawOverlay(p,ps){
   }
   drawMultiMarks(p,g);if(p._box){const a=p._box.a,b=p._box.b;g.fillStyle=hexA(css("--accent"),.08);g.strokeStyle=css("--accent");g.lineWidth=1;g.setLineDash([4,3]);g.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.strokeRect(Math.min(a.x,b.x)+.5,Math.min(a.y,b.y)+.5,Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.setLineDash([])}
   g.restore();
-  drawAxisTags(p,g,pw,ph,W);updOTB(p);
+  drawAxisTags(p,g,pw,ph,W);try{drawCountdown(p,g,pw,ph,W)}catch(e){}updOTB(p);
   positionFloat(p);
 }
 function lineAt(g,x0,y,x1,color,w,dash){g.strokeStyle=color;g.lineWidth=w||1;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,Math.round(y)+.5);g.lineTo(x1,Math.round(y)+.5);g.stroke();g.setLineDash([])}
@@ -3721,7 +3721,7 @@ function liveBar(epic,b){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||LV.lo
   else{bars.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c});ds.times.push(b.t);liveInval(id)}
   LV.pend.add(id);if(!LV.raf)LV.raf=requestAnimationFrame(liveFlush)}
 function liveFlush(){LV.raf=0;const ids=LV.pend;LV.pend=new Set();panes.forEach(p=>{if(ids.has(cfg(p).ds))stepRender(p)});liveChip()}
-function liveQuote(q){LV.quotes[q.epic]=q;LV.lastTick=Date.now();if(!LV.qraf)LV.qraf=requestAnimationFrame(()=>{LV.qraf=0;liveChip()})}
+function liveQuote(q){LV.quotes[q.epic]=q;LV.lastTick=Date.now();const bid=+q.bid;if(isFinite(bid)&&bid>0){const ts=Math.floor((+q.timestamp||Date.now())/60000)*60,ds=DS[liveId(q.epic)];if(ds&&ds.bars&&ds.bars.length){const lb=ds.bars[ds.bars.length-1];if(ts===lb.t)liveBar(q.epic,{t:ts,o:lb.o,h:Math.max(lb.h,bid),l:Math.min(lb.l,bid),c:bid});else if(ts>lb.t)liveBar(q.epic,{t:ts,o:bid,h:bid,l:bid,c:bid})}}if(!LV.qraf)LV.qraf=requestAnimationFrame(()=>{LV.qraf=0;liveChip()})}
 // ---- streaming ----
 function wsSend(dest,payload){if(LV.ws&&LV.ws.readyState===1)LV.ws.send(JSON.stringify({destination:dest,correlationId:String(Date.now()%1e9),cst:LV.cst,securityToken:LV.xst,payload:payload||{}}))}
 function liveStream(){try{if(LV.ws)LV.ws.close()}catch(e){}
@@ -4177,6 +4177,11 @@ function ttEditor(p,k){const ind=cfg(p).ind[k],D=PINE[ind.type],SC=D.schema(),P=
 let tmOH=null,tmOff=0;
 IND.ttfm={name:"TTFM Levels",desc:"Kill zones, RTH, PDH/PDL, PWH/PWL, opens, gaps, daily ATR, Flout/CBDR",params:ttDefaults(),calc:()=>[]};
 IND.ttm={name:"TTFM Model",desc:"Fractal model C2/C3/C4, CISD, T-Spot, SMT/PSP, HTF candles",params:tmDefaults(),calc:()=>[]};
+function drawCountdown(p,g,pw,ph,W){if(!liveOn||!p.view.length||G.cstyle.countdown===false)return;const lb=p.view[p.view.length-1],y=p.candle.priceToCoordinate(lb.close);if(y==null||y<0||y>ph)return;
+  const left=Math.round(lb.time+tfSec(p)-Date.now()/1000);if(left<=0||left>40*86400)return;const d=Math.floor(left/86400),hh=Math.floor(left%86400/3600),mm=Math.floor(left%3600/60),ss=left%60,P2=x=>String(x).padStart(2,"0");
+  const txt=d?d+"d "+P2(hh)+"h":hh?P2(hh)+":"+P2(mm)+":"+P2(ss):P2(mm)+":"+P2(ss),c=chartColors(),col=lb.close>=lb.open?c.up:c.down;
+  g.save();g.font=(+(G.cstyle.font||11))+"px "+FN;const h=(+(G.cstyle.font||11))+6;g.fillStyle=col;g.fillRect(pw+1,Math.round(y+h/2),W-pw-1,h);g.fillStyle="#fff";g.textBaseline="middle";g.textAlign="left";g.fillText(txt,pw+6,Math.round(y+h)+.5);g.restore()}
+setInterval(()=>{if(liveOn&&G.view==="chart")panes.forEach(p=>p.dirty=true)},1000);
 const _lsave=save;save=function(){_lsave();if(liveOn)liveSave()};
 function boot2(){setTimeout(warmAgg,2500);
 const st0=load(LS);
