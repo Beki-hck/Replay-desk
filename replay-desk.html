@@ -467,6 +467,12 @@ select option,select optgroup{background:var(--panel);color:var(--fg)}
 .aigrade{display:flex;gap:10px;align-items:flex-start}.aiscore{flex:none;width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:16px;background:rgba(34,195,166,.14);color:var(--up)}.aiscore.warn{background:rgba(255,181,71,.14);color:var(--accent)}.aiscore.bad{background:rgba(255,107,129,.14);color:var(--down)}
 .aichk{display:flex;gap:8px;font-size:12px;line-height:1.4;margin-bottom:6px}.aichk>span{flex:none;width:18px;font-weight:800}.aichk .ok{color:var(--up)}.aichk .bad{color:var(--down)}.aichk .na{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.aispin{animation:none}}
+body.live #rbar,body.live #sessSel,body.live #newSessBtn,body.live .otb,body.live #ticket,body.live #ticketWin,body.live #jumpDate,body.live #jumpBtn,body.live #dataNotice{display:none!important}
+body.live #ticketSlot::before{content:"Practice trading works in replay mode. Live mode is for charting.";display:block;padding:14px;font-size:12.5px;color:var(--muted)}
+.livebtn .ldot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
+.livebtn[data-st=on] .ldot{background:var(--up);box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}
+.livebtn[data-st=wait] .ldot{background:#ffb547}.livebtn[data-st=err] .ldot{background:var(--down)}
+.livebtn[aria-pressed=true]{border-color:var(--accent)}#liveTxt{font-variant-numeric:tabular-nums}
 </style>
 
 <div class="app">
@@ -781,7 +787,8 @@ const S=()=>G.sessions.find(s=>s.id===G.cur)||G.sessions[0];
 const acct=()=>S().acct;
 let tool="cursor",selected=null,draft=null,playing=false,timer=null,hoverPane=-1,syncing=false,selectMode=false,lastTool={};
 const panes=[];
-const viewT=()=>selectMode?Infinity:S().T;
+let liveOn=false;
+const viewT=()=>selectMode||liveOn?Infinity:S().T;
 
 // ================= panes =================
 const LAYOUTS=[["1",1,'<rect x="3" y="4" width="18" height="16" rx="2"/>'],["2v",2,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'],["2h",2,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/>'],["3",3,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 4v16M13 12h8"/>'],["4",4,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>']];
@@ -1595,7 +1602,7 @@ function pickReplayStart(p,i){
 // ================= order panel (ticket) =================
 const SL_UNITS=ds=>[["pips",ds.pip<0.01?"Pips":"Points"],["level","Price"],["usd","$ loss"],["atr","× ATR(14)"]];
 const TP_UNITS=ds=>[["R","× risk (R)"],["pips",ds.pip<0.01?"Pips":"Points"],["level","Price"],["usd","$ profit"]];
-function migrateRisk(){const r=G.risk,ds=ensure((G.panes[0]&&DS[G.panes[0].ds])?G.panes[0].ds:"EURUSD"),c=ds&&ds.bars?ds.bars[ds.bars.length-1].c:1;
+function migrateRisk(){const r=G.risk,ds=ensure((G.panes[0]&&DS[G.panes[0].ds])?G.panes[0].ds:"EURUSD"),c=ds&&ds.bars&&ds.bars.length?ds.bars[ds.bars.length-1].c:1;
   if(r.mode==="usd")r.mode="pct";
   if(r.slOn===undefined){r.slOn=r.stopUnit!=="none";if(["price","ticks","pct","none"].includes(r.stopUnit)){const d=r.stopUnit==="none"?null:unitDist(r.stopVal,r.stopUnit,ds,c);r.stopUnit="pips";r.stopVal=d?+(d/ds.pip).toFixed(2):20}}
   if(r.tpOn===undefined){r.tpOn=r.tpUnit!=="none";if(r.tpUnit==="none"||r.tpUnit==="dist"){r.tpUnit="R";r.tpVal=r.tpVal>0?r.tpVal:2}}
@@ -2808,14 +2815,14 @@ function setSym(p,id){const apply=q=>{const c=cfg(q);c.ds=id;q.extra=0;const d=e
 
 // ---- symbol search ----
 function symBtnHTML(c){const d=DS[c.ds];return'<button class="symbtn" aria-haspopup="true" aria-label="Symbol '+esc(d?d.symbol:"")+'"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>'+esc(d?d.symbol:"?")+(d&&d.source==="csv"&&Object.values(DS).some(x=>x!==d&&x.symbol===d.symbol)?' <small>imported</small>':"")+"</button>"}
-function symLast(id){const ds=ensure(id);if(!ds||!ds.bars)return null;const T=S().T,i=lastLE(ds.times,T);if(i<0)return null;const j=lastLE(ds.times,T-86400);const c=ds.bars[i].c,pc=j>=0?ds.bars[j].c:null;return{c,ch:pc?(c-pc)/pc*100:null,dec:ds.dec}}
+function symLast(id){const ds=ensure(id);if(!ds||!ds.bars)return null;const T=liveOn?Infinity:S().T,i=lastLE(ds.times,T);if(i<0)return null;const j=lastLE(ds.times,T-86400);const c=ds.bars[i].c,pc=j>=0?ds.bars[j].c:null;return{c,ch:pc?(c-pc)/pc*100:null,dec:ds.dec}}
 const TRASH_I='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 function openSymSearch(p,anchor){const W=G.watch||(G.watch=[]);
   const HS=G.hiddenSyms||(G.hiddenSyms=[]);let showHidden=false;
   const yr=d=>{const a=new Date(d.bars[0].t*1000).toISOString().slice(0,10),b=new Date(d.bars[d.bars.length-1].t*1000).toISOString().slice(0,10);return a+" to "+b};
   const rowsHTML=q=>{q=(q||"").toLowerCase();const all=Object.values(DS).filter(d=>!q||d.symbol.toLowerCase().includes(q)||d.id.toLowerCase().includes(q)),l=all.filter(d=>showHidden||d.source==="csv"||!HS.includes(d.id)),nh=all.length-l.length;
     const foot=nh?'<button class="mi" data-showhid><small>Show '+nh+' hidden sample symbol'+(nh>1?"s":"")+'</small></button>':"";
-    return l.length?l.map(d=>'<div class="ssrow'+(d.id===cfg(p).ds?" cur":"")+'"><button class="ssgo" data-sid="'+esc(d.id)+'"><b>'+esc(d.symbol)+'</b><small>'+(d.source==="csv"?"Your data · "+d.bars.length.toLocaleString()+" candles · "+yr(d):"Sample data (simulated)"+(HS.includes(d.id)?" · hidden":""))+'</small></button><button class="tfstar'+(W.includes(d.id)?" on":"")+'" data-wst="'+esc(d.id)+'" aria-pressed="'+W.includes(d.id)+'" aria-label="'+(W.includes(d.id)?"Remove from":"Add to")+' watchlist" title="Watchlist"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg></button>'+
+    return l.length?l.map(d=>'<div class="ssrow'+(d.id===cfg(p).ds?" cur":"")+'"><button class="ssgo" data-sid="'+esc(d.id)+'"><b>'+esc(d.symbol)+'</b><small>'+(d.source==="live"?"Live · Capital.com"+(d.bars?" · "+d.bars.length.toLocaleString()+" candles":""):d.source==="csv"?"Your data · "+d.bars.length.toLocaleString()+" candles · "+yr(d):"Sample data (simulated)"+(HS.includes(d.id)?" · hidden":""))+'</small></button><button class="tfstar'+(W.includes(d.id)?" on":"")+'" data-wst="'+esc(d.id)+'" aria-pressed="'+W.includes(d.id)+'" aria-label="'+(W.includes(d.id)?"Remove from":"Add to")+' watchlist" title="Watchlist"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg></button>'+
       (d.source==="csv"?'<button class="tfstar" data-rmds="'+esc(d.id)+'" aria-label="Delete '+esc(d.symbol)+' data" title="Delete this data">'+TRASH_I+'</button>'
         :'<button class="tfstar" data-hidesym="'+esc(d.id)+'" aria-label="'+(HS.includes(d.id)?"Show ":"Hide ")+esc(d.symbol)+'" title="'+(HS.includes(d.id)?"Show in this list again":"Hide this sample symbol")+'">'+(HS.includes(d.id)?EYE:EYE_OFF)+'</button>')+'</div>').join("")+foot:'<p class="muted" style="margin:6px;font-size:13px">No symbol matches. Import your own data below.</p>'+foot};
   const el=openPop(anchor,"sspop",'<input type="search" class="ssin" placeholder="Search symbol" aria-label="Search symbol"><div class="sslist">'+rowsHTML("")+'</div><button class="mi ssimp" data-simp><b>Import price data…</b><small>CSV from Dukascopy, HistData, MetaTrader…</small></button>');if(!el)return;
@@ -3655,6 +3662,135 @@ const _pf=positionFloat;positionFloat=function(p){_pf(p);try{aiMenu(p)}catch(e){
 const _ap=applyDock;applyDock=function(){_ap();if(G.dock.panel==="ai")aiPanel()};
 
 $("aiCalFile").onchange=e=>{const f=e.target.files[0];if(f)aiLoadCal(f);e.target.value=""};
+// ================= LIVE (Capital.com) =================
+const LIVE_LS="replaydesk.live",LIVE_CRED="replaydesk.live.cred";
+const CAP={rest:"https://demo-api-capital.backend-capital.com/api/v1",ws:"wss://api-streaming-capital.backend-capital.com/connect"};
+const LV={st:load(LIVE_LS)||{on:false,epics:["US100","US500","US30"],names:{},panes:null,rpanes:null},cst:"",xst:"",ws:null,status:"off",msg:"",lastTick:0,quotes:{},pend:new Set(),raf:0,pingT:0,retry:0,loading:{},busy:Promise.resolve()};
+function liveSave(){if(liveOn)LV.st.panes=G.panes;try{localStorage.setItem(LIVE_LS,JSON.stringify(LV.st))}catch(e){}}
+function liveCred(){try{return JSON.parse(localStorage.getItem(LIVE_CRED)||"null")}catch(e){return null}}
+const liveId=e=>"LIVE:"+e;
+function liveReg(epic){const id=liveId(epic);if(!DS[id])registerDs(id,(LV.st.names[epic]||epic)+" · Live","live",null,()=>[],/US|DE|UK|J225|HK/.test(epic)?20000:1);return id}
+// one request at a time, ~8/s max (Capital.com limit is 10/s)
+function capReq(path,opt){const run=async()=>{await new Promise(r=>setTimeout(r,125));
+    const h=Object.assign({"Content-Type":"application/json"},LV.cst?{CST:LV.cst,"X-SECURITY-TOKEN":LV.xst}:{},(opt&&opt.headers)||{});
+    const r=await fetch(CAP.rest+path,Object.assign({},opt,{headers:h}));return r};
+  const p=LV.busy.then(run,run);LV.busy=p.catch(()=>{});return p}
+async function capGet(path,retried){const r=await capReq(path);
+  if(r.status===401&&!retried){await capLogin();return capGet(path,true)}
+  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.errorCode||("HTTP "+r.status));e.code=j.errorCode;throw e}return j}
+async function capLogin(){const c=liveCred();if(!c||!c.key)throw new Error("not set up");
+  LV.cst="";const r=await capReq("/session",{method:"POST",headers:{"X-CAP-API-KEY":c.key},body:JSON.stringify({identifier:c.email,password:c.pass,encryptedPassword:false})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(({"error.invalid.api.key":"The API key is wrong.","error.invalid.details":"Email or key password is wrong.","error.null.client.token":"The API key is wrong.","error.too-many.requests":"Too many tries. Wait a minute."})[j.errorCode]||("Login failed ("+(j.errorCode||r.status)+")"));
+  LV.cst=r.headers.get("CST")||"";LV.xst=r.headers.get("X-SECURITY-TOKEN")||"";
+  if(!LV.cst)throw new Error("Logged in, but the browser could not read the login token.");
+  return j}
+const capT=s=>{const t=Date.parse(String(s).replace(" ","T")+(/[zZ]|[+-]\d\d:?\d\d$/.test(s)?"":"Z"));return Math.floor(t/1000)};
+const capIso=t=>new Date(t*1000).toISOString().slice(0,19);
+const pv=x=>x==null?null:(x.bid!=null?x.bid:x.ask);
+function capBars(j){return(j.prices||[]).map(p=>({t:capT(p.snapshotTimeUTC||p.snapshotTime),o:pv(p.openPrice),h:pv(p.highPrice),l:pv(p.lowPrice),c:pv(p.closePrice)})).filter(b=>isFinite(b.t)&&b.o!=null&&b.c!=null)}
+async function capPrices(epic,res,from,to){try{return capBars(await capGet("/prices/"+encodeURIComponent(epic)+"?resolution="+res+"&max=1000&from="+capIso(from)+"&to="+capIso(to)))}
+  catch(e){if(e.code&&/not.?found|prices/i.test(e.code))return[];throw e}}
+const LIVE_MIN_PAGES=10,LIVE_CSV_MAX=300000;
+async function liveLoad(epic){if(LV.loading[epic])return LV.loading[epic];
+  const job=(async()=>{const id=liveReg(epic),now=Math.floor(Date.now()/1000);
+    const day=await capPrices(epic,"DAY",now-999*86400,now),hour=await capPrices(epic,"HOUR",now-999*3600,now);
+    let min=[],to=now,empty=0;
+    for(let k=0;k<LIVE_MIN_PAGES&&empty<4;k++){const from=to-999*60,b=await capPrices(epic,"MINUTE",from,to);if(b.length){min=b.concat(min);empty=0}else empty++;to=from-60}
+    const m0=min.length?min[0].t:now,h0=hour.length?hour[0].t:m0;
+    let bars=day.filter(b=>b.t<Math.min(h0,m0)-86400).concat(hour.filter(b=>b.t<m0));
+    // deeper 1-minute history from your imported Dukascopy CSV, if any
+    const csv=liveCsvFor(epic);if(csv){const cb=csv.bars,end=lastLE(csv.times,m0-1);if(end>0){const part=cb.slice(Math.max(0,end-LIVE_CSV_MAX+1),end+1);bars=bars.filter(b=>b.t<part[0].t).concat(part)}}
+    bars=bars.concat(min);const out=[];for(const b of bars)if(!out.length||b.t>out[out.length-1].t)out.push(b);
+    const ds=DS[id];setBars(ds,out);ds.baseSec=60;Object.assign(ds,instMeta(ds.symbol,out.length?out[out.length-1].c:1));ds.tick=Math.pow(10,-ds.dec);
+    if(out.length){const last=out[out.length-1].c;ds.dec=Math.max(ds.dec,(String(last).split(".")[1]||"").length);ds.tick=Math.pow(10,-ds.dec)}
+    liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id){applyTheme(p);rebuildIndicators(p);fullRender(p);p.chart.timeScale().scrollToRealTime()}});renderLegends();
+    return out.length})();
+  LV.loading[epic]=job;job.finally(()=>{delete LV.loading[epic]});return job}
+function liveCsvFor(epic){const fam=[[/^US100$/,/NAS|NDX|US100|USTEC|NQ/],[/^US500$/,/US500|SPX|SP500|USA500|ES/],[/^US30$/,/US30|DJ|DOW|USA30|YM/],[/^DE40$/,/GER|DAX|DE40/],[/^GOLD$/,/XAU|GOLD/]];
+  const f=fam.find(x=>x[0].test(epic));if(!f)return null;return Object.values(DS).filter(d=>d.source==="csv"&&f[1].test((d.symbol+" "+d.id).toUpperCase().replace(/[^A-Z0-9]/g,""))).map(d=>ensure(d.id)).sort((a,b)=>b.bars.length-a.bars.length)[0]||null}
+function liveInval(id){aggCache.forEach((v,k)=>{if(k.startsWith(id+"|"))aggCache.delete(k)})}
+// new 1-minute candle data from the stream
+function liveBar(epic,b){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||LV.loading[epic])return;const bars=ds.bars,n=bars.length,last=bars[n-1];LV.lastTick=Date.now();
+  if(last&&b.t<last.t)return;
+  if(last&&b.t===last.t){last.o=b.o;last.h=b.h;last.l=b.l;last.c=b.c;
+    aggCache.forEach((A,k)=>{if(!k.startsWith(id+"|")||!A.incl[n-1])return;const a=A.agg[A.bucketOf[n-1]];if(!a)return;
+      // rebuild this bucket's high/low from its 1m bars
+      let h=-Infinity,l=Infinity;for(let i=a.s;i<n;i++){if(!A.incl[i]||A.bucketOf[i]!==A.bucketOf[n-1])continue;if(bars[i].h>h)h=bars[i].h;if(bars[i].l<l)l=bars[i].l}a.high=h;a.low=l;a.close=b.c})}
+  else{bars.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c});ds.times.push(b.t);liveInval(id)}
+  LV.pend.add(id);if(!LV.raf)LV.raf=requestAnimationFrame(liveFlush)}
+function liveFlush(){LV.raf=0;const ids=LV.pend;LV.pend=new Set();panes.forEach(p=>{if(ids.has(cfg(p).ds))stepRender(p)});liveChip()}
+function liveQuote(q){LV.quotes[q.epic]=q;LV.lastTick=Date.now();if(!LV.qraf)LV.qraf=requestAnimationFrame(()=>{LV.qraf=0;liveChip()})}
+// ---- streaming ----
+function wsSend(dest,payload){if(LV.ws&&LV.ws.readyState===1)LV.ws.send(JSON.stringify({destination:dest,correlationId:String(Date.now()%1e9),cst:LV.cst,securityToken:LV.xst,payload:payload||{}}))}
+function liveStream(){try{if(LV.ws)LV.ws.close()}catch(e){}
+  const ws=new WebSocket(CAP.ws);LV.ws=ws;
+  ws.onopen=()=>{LV.retry=0;const ep=LV.st.epics.slice(0,40);wsSend("OHLCMarketData.subscribe",{epics:ep,resolutions:["MINUTE"],type:"classic"});wsSend("marketData.subscribe",{epics:ep});liveStatus("on")};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}const p=m.payload||{};
+    if(m.destination==="ohlc.event"){if(p.priceType&&p.priceType!=="bid")return;if(p.resolution&&p.resolution!=="MINUTE")return;liveBar(p.epic,{t:Math.floor(p.t/1000),o:+p.o,h:+p.h,l:+p.l,c:+p.c})}
+    else if(m.destination==="quote")liveQuote(p);
+    else if(m.status&&m.status!=="OK"&&/subscribe/.test(m.destination||""))liveStatus("err","Live stream refused: "+JSON.stringify(p).slice(0,120))};
+  ws.onclose=()=>{if(LV.ws!==ws||!LV.st.on)return;liveStatus("wait","Reconnecting…");const d=Math.min(30000,1000*Math.pow(2,LV.retry++));setTimeout(()=>{if(LV.ws===ws&&LV.st.on)liveReconnect()},d)};
+}
+async function liveReconnect(){try{await capLogin();liveStream();for(const e of LV.st.epics)await liveBackfill(e)}catch(err){liveStatus("wait","Reconnecting… ("+err.message+")");setTimeout(()=>{if(LV.st.on)liveReconnect()},Math.min(60000,5000*(++LV.retry)))}}
+async function liveBackfill(epic){const ds=DS[liveId(epic)];if(!ds||!ds.bars||!ds.bars.length)return liveLoad(epic);const t0=ds.bars[ds.bars.length-1].t,now=Math.floor(Date.now()/1000);if(now-t0<90)return;
+  const b=await capPrices(epic,"MINUTE",Math.max(t0,now-999*60),now);b.forEach(x=>liveBar(epic,x))}
+function livePing(){clearInterval(LV.pingT);LV.pingT=setInterval(()=>{if(!LV.st.on)return;wsSend("ping");capGet("/ping").catch(()=>{})},5*60000)}
+async function liveConnect(){liveStatus("wait","Connecting…");
+  try{await capLogin()}catch(e){liveStatus("err",e.message);return false}
+  liveStatus("wait","Loading price history…");liveStream();livePing();
+  for(const e of LV.st.epics){try{await liveLoad(e)}catch(err){toast(e+": "+err.message)}}
+  if(LV.status!=="err")liveStatus(LV.ws&&LV.ws.readyState===1?"on":"wait");return true}
+function liveDisconnect(){LV.st.on=false;clearInterval(LV.pingT);const ws=LV.ws;LV.ws=null;try{ws&&ws.close()}catch(e){}liveStatus("off")}
+// ---- mode switch ----
+const LIVE_DEF_TF=["5m","5m","5m","1h"];
+function liveEnter(resume){if(!liveCred()){liveDialog();return}
+  if(liveOn)return;liveOn=true;LV.st.on=true;LV.st.epics.forEach(liveReg);
+  if(resume&&LV.st.panes)G.panes=LV.st.panes;
+  if(!resume){LV.st.rpanes=G.panes;G.panes=LV.st.panes||G.panes.map((c,i)=>({ds:liveId(LV.st.epics[i%LV.st.epics.length]),tf:LIVE_DEF_TF[i],sess:"ETH",ind:JSON.parse(JSON.stringify(c.ind||[]))}))}
+  liveSave();document.body.classList.add("live");if(playing)pause();
+  buildPanes();renderHdr();ui();save();liveConnect()}
+function liveExit(){if(!liveOn)return;liveDisconnect();liveOn=false;LV.st.panes=G.panes;G.panes=LV.st.rpanes||G.panes;LV.st.rpanes=null;liveSave();document.body.classList.remove("live");buildPanes();renderHdr();ui();save()}
+function liveStatus(s,msg){LV.status=s;LV.msg=msg||"";liveChip()}
+function liveChip(){const b=$("liveBtn");if(!b)return;b.dataset.st=liveOn?LV.status:"off";b.setAttribute("aria-pressed",String(liveOn));
+  const p=activePane(),ds=p&&dsOf(p),q=ds&&ds.source==="live"?LV.quotes[ds.id.slice(5)]:null;
+  const age=LV.lastTick?Math.round((Date.now()-LV.lastTick)/1000):null;
+  b.title=!liveOn?"Switch to live charts (Capital.com)":LV.status==="err"?LV.msg:LV.status==="wait"?LV.msg:age==null||age>120?"Connected. No price updates right now (market may be closed).":"Live. Last update "+age+"s ago";
+  $("liveTxt").textContent=!liveOn?"Live":LV.status==="err"?"Live: error":LV.status==="wait"?"Connecting":q?(+q.bid).toFixed(ds.dec)+" / "+(+q.ofr).toFixed(ds.dec):"Live"}
+function liveDialog(){const c=liveCred()||{},on=liveOn;
+  const epRow=e=>'<div class="frow"><span><b>'+esc(e)+'</b> <span class="muted">'+esc(LV.st.names[e]||"")+'</span></span><button class="btn sm ghost" data-lvrm="'+esc(e)+'" aria-label="Remove '+esc(e)+'">Remove</button></div>';
+  modal('<h3>Live charts <button class="btn icon ghost" data-close aria-label="Close">✕</button></h3>'+
+   '<p class="muted" style="margin:0;font-size:12.5px">Real-time prices from your free Capital.com <b>demo</b> account. Your details stay in this browser only.</p>'+
+   '<div class="frow"><label for="lvEmail">Capital.com login email</label><input id="lvEmail" type="email" autocomplete="username" value="'+esc(c.email||"")+'"></div>'+
+   '<div class="frow"><label for="lvKey">API key</label><input id="lvKey" type="password" autocomplete="off" value="'+esc(c.key||"")+'"></div>'+
+   '<div class="frow"><label for="lvPass">API key password</label><input id="lvPass" type="password" autocomplete="current-password" value="'+esc(c.pass||"")+'"></div>'+
+   '<div class="frow"><span id="lvMsg" class="muted" role="status" style="font-size:12.5px">'+esc(LV.status==="err"?LV.msg:"")+'</span><span class="inl">'+(c.key?'<button class="btn sm ghost" id="lvForget">Forget details</button>':"")+'<button class="btn solid" id="lvGo">'+(on?"Reconnect":"Connect")+'</button></span></div>'+
+   '<h4 style="margin:6px 0 0">Markets</h4><div id="lvEps">'+LV.st.epics.map(epRow).join("")+'</div>'+
+   '<form id="lvSearch" class="frow"><input id="lvQ" placeholder="Find a market, e.g. Germany 40, Gold, EURUSD" aria-label="Find a market" style="flex:1"><button class="btn" type="submit">Search</button></form><div id="lvRes"></div>'+
+   (on?'<div class="frow"><span class="muted" style="font-size:12.5px">Back to bar replay and your backtests</span><button class="btn" id="lvExit">Exit live mode</button></div>':""));
+  const msg=t=>{$("lvMsg").textContent=t};
+  $("lvGo").onclick=async()=>{const cr={email:$("lvEmail").value.trim(),key:$("lvKey").value.trim(),pass:$("lvPass").value};if(!cr.email||!cr.key||!cr.pass){msg("Fill in all three boxes.");return}
+    try{localStorage.setItem(LIVE_CRED,JSON.stringify(cr))}catch(e){}msg("Connecting…");
+    try{await capLogin()}catch(e){msg(e.message);return}
+    closeModal();if(liveOn){liveDisconnect();LV.st.on=true;liveConnect()}else liveEnter()};
+  if($("lvForget"))$("lvForget").onclick=()=>{try{localStorage.removeItem(LIVE_CRED)}catch(e){}if(liveOn)liveExit();closeModal();toast("Capital.com details removed from this browser")};
+  if($("lvExit"))$("lvExit").onclick=()=>{closeModal();liveExit()};
+  $("lvEps").onclick=e=>{const b=e.target.closest("[data-lvrm]");if(!b)return;if(LV.st.epics.length<2){msg("Keep at least one market.");return}const ep=b.dataset.lvrm;LV.st.epics=LV.st.epics.filter(x=>x!==ep);liveSave();if(liveOn){wsSend("OHLCMarketData.unsubscribe",{epics:[ep],resolutions:["MINUTE"],type:"classic"});wsSend("marketData.unsubscribe",{epics:[ep]})}b.closest(".frow").remove()};
+  $("lvSearch").onsubmit=async e=>{e.preventDefault();const q=$("lvQ").value.trim();if(!q)return;if(!LV.cst){try{if(!liveCred()){msg("Connect first, then search.");return}await capLogin()}catch(err){msg(err.message);return}}
+    $("lvRes").innerHTML='<p class="muted" style="font-size:12.5px">Searching…</p>';
+    try{const j=await capGet("/markets?searchTerm="+encodeURIComponent(q));const l=(j.markets||[]).slice(0,12);
+      $("lvRes").innerHTML=l.length?l.map(m=>'<div class="frow"><span><b>'+esc(m.epic)+'</b> <span class="muted">'+esc(m.instrumentName||"")+'</span></span><button class="btn sm" data-lvadd="'+esc(m.epic)+'" data-nm="'+esc(m.instrumentName||"")+'"'+(LV.st.epics.includes(m.epic)?" disabled":"")+'>Add</button></div>').join(""):'<p class="muted" style="font-size:12.5px">No market found.</p>'}
+    catch(err){$("lvRes").innerHTML='<p class="muted" style="font-size:12.5px">'+esc(err.message)+'</p>'}};
+  $("lvRes").onclick=async e=>{const b=e.target.closest("[data-lvadd]");if(!b)return;const ep=b.dataset.lvadd;if(LV.st.epics.length>=40){msg("40 markets is the most Capital.com streams at once.");return}
+    LV.st.epics.push(ep);LV.st.names[ep]=b.dataset.nm;liveSave();b.disabled=true;$("lvEps").insertAdjacentHTML("beforeend",epRow(ep));
+    if(liveOn){liveReg(ep);wsSend("OHLCMarketData.subscribe",{epics:[ep],resolutions:["MINUTE"],type:"classic"});wsSend("marketData.subscribe",{epics:[ep]});try{await liveLoad(ep);toast(ep+" added. Pick it from a chart's symbol menu.")}catch(err){toast(ep+": "+err.message)}}}}
+function liveBoot(){const h=$("viewSeg");if(!h)return;
+  h.insertAdjacentHTML("afterend",'<button class="btn livebtn" id="liveBtn" aria-pressed="false" data-st="off"><span class="ldot" aria-hidden="true"></span><span id="liveTxt">Live</span></button><button class="btn icon ghost" id="liveCfg" aria-label="Live chart settings" title="Live chart settings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>');
+  $("liveBtn").onclick=()=>{if(liveOn)liveExit();else liveEnter()};$("liveCfg").onclick=liveDialog;
+  setInterval(liveChip,5000);
+  if(LV.st.on&&liveCred()){LV.st.on=false;liveEnter(true)}else{if(LV.st.on&&LV.st.rpanes){G.panes=LV.st.rpanes;LV.st.rpanes=null;buildPanes();save()}LV.st.on=false;liveSave();liveChip()}}
+
+const _lsave=save;save=function(){_lsave();if(liveOn)liveSave()};
 function boot2(){setTimeout(warmAgg,2500);
 const st0=load(LS);
 if(st0)applyState(st0);else if(!migrateV2()){G.panes[0].ind=[{type:"ema",params:{length:20},color:"#6ea8ff"},{type:"ema",params:{length:50},color:"#c792ea"}]}
@@ -3669,9 +3805,9 @@ syncUI();$("sessionNotes").value=S().notes||"";
 buildPanes();applyDock();setTicketFloat(!!G.ticketFloat);
 panes.forEach(p=>p.chart.timeScale().scrollToRealTime());setJumpRange();
 $("dataNotice").innerHTML=Object.values(DS).some(d=>d.source==="csv")?"Your imported data is in each chart's symbol menu. <b>Sample</b> symbols are simulated prices for practice.":"<b>Sample data:</b> EUR/USD, GBP/USD, XAU/USD and NAS100 are simulated prices for practice. Use Import / export to load real candles.";
-setView(["dash","test"].includes(G.view)?G.view:"chart");ui();requestAnimationFrame(loop);tipUI();
+setView(["dash","test"].includes(G.view)?G.view:"chart");ui();requestAnimationFrame(loop);tipUI();liveBoot();
 
-window.__rd={rtParseJournal,startTradeReplay,openTradeReplay,rtFiltered,rtExitTime,rtNav,G,S,panes,DS,step,goTo,onSide,placeDraft,execute,setTool,tradesCSV,importTrades,enterSelect,pickReplayStart,setView,rowsFiltered,sizeFor,newOrderGeom,stepTarget};
+window.__rd={LV,liveBar,liveEnter,liveExit,liveDialog,rtParseJournal,startTradeReplay,openTradeReplay,rtFiltered,rtExitTime,rtNav,G,S,panes,DS,step,goTo,onSide,placeDraft,execute,setTool,tradesCSV,importTrades,enterSelect,pickReplayStart,setView,rowsFiltered,sizeFor,newOrderGeom,stepTarget};
 }
 })();
 </script>
