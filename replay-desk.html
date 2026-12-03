@@ -473,6 +473,7 @@ body.live #ticketSlot::before{content:"Practice trading works in replay mode. Li
 .livebtn[data-st=on] .ldot{background:var(--up);box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}
 .livebtn[data-st=wait] .ldot{background:#ffb547}.livebtn[data-st=err] .ldot{background:var(--down)}
 .livebtn[aria-pressed=true]{border-color:var(--accent)}#liveTxt{font-variant-numeric:tabular-nums}
+.tt-body{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}.tt-grp{border:1px solid var(--line);border-radius:10px;padding:6px 10px}.tt-grp summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0}.tt-grp .frow{min-height:30px}.tt-chk input{margin-right:6px}
 </style>
 
 <div class="app">
@@ -944,7 +945,7 @@ function openCustomTf(p){
   const go=()=>{const v=$("ctfIn").value.trim(),t=parseTf(v),ds=dsOf(p);if(!t)return toast("Use a number and a unit, like 90m or 2D.");if(t.sec<ds.baseSec)return toast("This data has "+Math.round(ds.baseSec/60)+"-minute candles, so the timeframe can't be smaller.");closeModal();setTf(p,t.unit==="m"&&t.n%60===0&&t.n>=60?(t.n/60)+"h":t.unit==="m"?t.n+"m":t.label)};
   $("ctfGo").onclick=go;$("ctfIn").addEventListener("keydown",e=>{if(e.key==="Enter")go()});setTimeout(()=>$("ctfIn").focus(),30);
 }
-function indLabel(ind){const def=IND[ind.type];if(def.custom)return ind.title||"Custom";const v=Object.values(ind.params);return def.name+(v.length?" "+v.join(", "):"")}
+function indLabel(ind){const def=IND[ind.type];if(ind.type==="ttfm")return"TTFM Levels";if(def.custom)return ind.title||"Custom";const v=Object.values(ind.params);return def.name+(v.length?" "+v.join(", "):"")}
 function showOHLC(p,bar){if(!p.ohlc)return;if(!bar||!p.view.length){p.ohlc.innerHTML="";indVals(p,-1);return}
   const i=lastLE(p.view,bar.time,"time");if(i>=0)bar=p.view[i];
   const d=dsOf(p).dec,up=bar.close>=bar.open,cl=up?"up":"down",prev=i>0?p.view[i-1].close:bar.open,ch=bar.close-prev,pc=prev?ch/prev*100:0,sg=ch>=0?"+":"−";
@@ -1169,7 +1170,7 @@ function drawOverlay(p,ps){
   g.save();g.beginPath();g.rect(0,0,pw,ph);g.clip();
   g.font="600 11px "+FN;g.textBaseline="middle";
   const ds=dsOf(p),s=S();
-  drawSessionMarks(p,g,pw,ph,ds);
+  drawSessionMarks(p,g,pw,ph,ds);try{drawTTFM(p,g,pw,ph)}catch(e){}
   if(!G.hideDraw){const sec=tfSec(p);(G.drawings[ds.id]||[]).forEach(d=>{if(!visOK(d,sec))return;drawShape(p,g,d,pw,ph,ds);geoSave(p,d);if(p.hoverId===d.id&&!(selected&&selected.id===d.id)&&!d._sq&&!G.lockAll&&!d.locked){g.save();g.globalAlpha=.75;(d._hs||[]).forEach(h=>handle(g,h[0],h[1],d.color||css("--info")));g.restore()}})}
   if(p._temp)drawShape(p,g,p._temp,pw,ph,ds);
   if(!selectMode){drawAlerts(p,g,pw,ph,ds);drawReplayTrade(p,g,pw,ph,ds);
@@ -3078,7 +3079,7 @@ function openIndPicker(){
     const ind={type:k,params:Object.assign({},IND[k].params),color};if(k==="custom"){ind.params.code=CUSTOM_EXAMPLE;ind.title="NY open"}
     c.ind.push(ind);rebuildIndicators(p);fullRender(p);renderLegends();save();closeModal();if(k==="custom")openIndEditor(p,c.ind.length-1)});
 }
-function openIndEditor(p,k){
+function openIndEditor(p,k){if(cfg(p).ind[k]&&cfg(p).ind[k].type==="ttfm")return ttEditor(p,k);
   const ind=cfg(p).ind[k],def=IND[ind.type];
   let body='<div class="params">'+Object.entries(ind.params).filter(([n])=>n!=="code").map(([n,v])=>'<label>'+esc(n)+'<input type="number" step="any" data-p="'+esc(n)+'" value="'+v+'"></label>').join("")+'<label>Color '+cbtn('data-colorbtn data-v="'+esc(ind.color)+'"',ind.color,"Indicator color")+"</label></div>";
   if(def.custom)body+='<label class="params" style="flex-direction:column">Name<input type="text" data-title value="'+esc(ind.title||"")+'"></label><textarea data-code spellcheck="false" aria-label="Script" style="font-family:var(--font-num);font-size:12px;min-height:220px">'+esc(ind.params.code||"")+"</textarea>";
@@ -3790,6 +3791,161 @@ function liveBoot(){const h=$("viewSeg");if(!h)return;
   setInterval(liveChip,5000);
   if(LV.st.on&&liveCred()){LV.st.on=false;liveEnter(true)}else{if(LV.st.on&&LV.st.rpanes){G.panes=LV.st.rpanes;LV.st.rpanes=null;buildPanes();save()}LV.st.on=false;liveSave();liveChip()}}
 
+// ================= TTFM Levels (port of Beki's Pine indicator) =================
+const TT_SCHEMA=[
+ ["General",[["TZ","Timezone","str","America/New_York"],["CALC","Calculated bars","int",2000],["LBL_ON","Level labels","bool",true],["LBL_SZ","Label size","opt","Tiny",["Tiny","Small","Normal"]],["SWEPT","When a level is swept","opt","Delete",["Stop (dotted)","Delete","Keep extending"]],["CLOCK","Clock","opt","12-hour",["12-hour","24-hour"]]]],
+ ["Sessions / kill zones (NY time)",[
+  ["KZ1_ON","Kill zone 1","bool",true],["KZ1_NM","Name","str","Asia"],["KZ1_TM","Time","sess","2000-0000"],["KZ1_C","Color","col",{c:"#9C27B0",op:1}],
+  ["KZ2_ON","Kill zone 2","bool",true],["KZ2_NM","Name","str","London"],["KZ2_TM","Time","sess","0200-0500"],["KZ2_C","Color","col",{c:"#2196F3",op:1}],
+  ["KZ3_ON","Kill zone 3","bool",true],["KZ3_NM","Name","str","NY AM"],["KZ3_TM","Time","sess","0830-1100"],["KZ3_C","Color","col",{c:"#FF9800",op:1}],
+  ["KZ4_ON","Kill zone 4","bool",true],["KZ4_NM","Name","str","NY PM"],["KZ4_TM","Time","sess","1330-1600"],["KZ4_C","Color","col",{c:"#009688",op:1}],
+  ["KZ_BOX","Session boxes","bool",true],["KZ_TR","Box transparency","int",95],["KZ_LVL","Session high/low lines (extend until swept)","bool",true],["KZ_KEEP","Days to keep","int",1]]],
+ ["RTH session",[["RTH_ON","RTH","bool",true],["RTH_TM","Time","sess","0930-1615"],["RTH_SH","Shade","col",{c:"#2962FF",op:.12}],["RTH_LVL","RTH high/low lines (extend until swept)","bool",false],["RTH_C","Line color","col",{c:"#2962FF",op:1}],["RTH_KEEP","Days to keep","int",1]]],
+ ["Previous day / week (18:00 NY day)",[["PD_ON","PDH / PDL","bool",true],["PD_N","Days","int",2],["PD_C","Color","col",{c:"#787B86",op:1}],["PW_ON","PWH / PWL","bool",true],["PW_N","Weeks","int",1],["PW_C","Color","col",{c:"#F23645",op:1}],["LV_STY","Line style","opt","Dashed",["Solid","Dashed","Dotted"]]]],
+ ["Opening prices (NY time)",[["OP18","18:00 daily open","bool",true],["OP00","00:00 midnight","bool",true],["OP0830","08:30","bool",true],["OP0930","09:30 (RTH open)","bool",true],["OP_C","Color","col",{c:"#FF9800",op:1}],["OP_VL","Vertical line too","bool",false],["OP_KEEP","Days to keep","int",1]]],
+ ["Opening gaps",[["RG_ON","RTH gap","bool",true],["RG_C","Color","col",{c:"#FFEB3B",op:.2}],["RG_N","Keep","int",1],["RG_STY","RTH gap style","opt","High/low lines",["Box","High/low lines"]],["DG_ON","NDOG","bool",true],["DG_C","Color","col",{c:"#00BCD4",op:.15}],["DG_N","Keep","int",1],["WG_ON","NWOG","bool",true],["WG_C","Color","col",{c:"#E91E63",op:.15}],["WG_N","Keep","int",2],["DW_STY","NDOG / NWOG style","opt","Box",["Box","High/low lines"]],["GP_CE","50% line (CE)","bool",true],["GP_MIN","Ignore gaps smaller than (points)","num",0]]],
+ ["Daily ATR",[["ATR_ON","ATR","bool",true],["ATR_LEN","Length","int",14],["ATR_LN","Projected high / low lines","bool",true],["ATR_C","Color","col",{c:"#787B86",op:.7}],["TBL_ON","Info panel","bool",true],["TBL_POS","Panel position","opt","Bottom right",["Top right","Bottom right","Bottom left","Top left"]],["TBL_SZ","Panel text size","opt","Normal",["Small","Normal","Large"]]]],
+ ["Flout / CBDR projections (NY time)",[["FL_ON","Range","bool",true],["FL_MODE","Mode","opt","Flout",["Flout","CBDR","Custom"]],["FL_TM","Custom session","sess","1500-0000"],["FL_SD","Deviations","int",3],["FL_HALF","Half steps","bool",false],["FL_C","Color","col",{c:"#9598A1",op:.6}],["FL_MAX","Skip when range is larger than (points)","num",0]]]];
+function ttDefaults(){const o={};TT_SCHEMA.forEach(([,f])=>f.forEach(x=>o[x[0]]=typeof x[3]==="object"?Object.assign({},x[3]):x[3]));return o}
+const ttCol=(c,op)=>{if(!c)return"rgba(0,0,0,0)";const h=c.c||c,a=op!=null?op:(c.op??1),n=parseInt(h.slice(1,7),16);return"rgba("+(n>>16)+","+(n>>8&255)+","+(n&255)+","+a+")"};
+const ttNew=(c,transp)=>({c:c.c||c,op:1-transp/100});
+function ttSessFn(s){const m=String(s).match(/^(\d\d)(\d\d)-(\d\d)(\d\d)/);if(!m)return()=>false;const a=+m[1]*60+ +m[2],b=+m[3]*60+ +m[4];return a<b?x=>x>=a&&x<b:a>b?x=>x>=a||x<b:()=>true}
+const TT_DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],TT_MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+// daily ATR (RMA of true range) of completed 18:00-NY trading days before dayKey
+const ttAtrCache=new Map();
+function ttAtr(ds,len,tz,endT,dayKey){const k=ds.id+"|"+len+"|"+dayKey+"|"+ds.bars.length;if(ttAtrCache.has(k))return ttAtrCache.get(k);
+  const bars=ds.bars,end=lastLE(ds.times,endT),st=Math.max(0,lastLE(ds.times,endT-(len*3+30)*86400));const days=[];let cur=null,key=null;
+  for(let i=st;i<=end;i++){const b=bars[i],d=new Date((b.t+6*3600+tzOff(b.t,tz))*1000),kk=d.getUTCFullYear()*10000+d.getUTCMonth()*100+d.getUTCDate();
+    if(kk!==key){if(cur)days.push(cur);key=kk;cur={k:kk,h:b.h,l:b.l,c:b.c}}else{if(b.h>cur.h)cur.h=b.h;if(b.l<cur.l)cur.l=b.l;cur.c=b.c}}
+  if(cur)days.push(cur);const done=days.filter(d=>d.k!==dayKey);let atr=null;
+  if(done.length>len){const tr=done.map((d,i)=>i?Math.max(d.h-d.l,Math.abs(d.h-done[i-1].c),Math.abs(d.l-done[i-1].c)):d.h-d.l);
+    let s=0;for(let i=1;i<=len;i++)s+=tr[i];atr=s/len;for(let i=len+1;i<tr.length;i++)atr=(atr*(len-1)+tr[i])/len}
+  if(ttAtrCache.size>50)ttAtrCache.clear();ttAtrCache.set(k,atr);return atr}
+function ttRun(p,P){
+  const v=p.view,n=v.length,ds=dsOf(p),TZ=P.TZ||"America/New_York",tf=parseTf(cfg(p).tf)||{unit:"m",sec:3600},CH=tf.sec,INTRA=tf.unit==="m",DAILY=tf.unit==="D",SESS_TF=INTRA&&CH<=3600;
+  const out={boxes:[],lines:[],labels:[],bg:[],panel:null,lastI:n-1,tol:0};if(n<2)return out;
+  const last=n-1,CALC=+P.CALC||0,inwin=i=>CALC===0||i>=last-CALC,inwinW=i=>CALC===0||i>=last-Math.max(CALC,15000),fx1=(x,i)=>Math.max(x,i-4999);
+  const STY={Solid:0,Dashed:1,Dotted:2},sty=s=>STY[s]??1;
+  const mkLine=(x1,y1,x2,y2,col,st,w,ext)=>{const l={x1,y1,x2,y2,col,st:st||0,w:w||1,ext:ext||0,del:false};out.lines.push(l);return l};
+  const mkLabel=(x,y,txt,col)=>{if(!P.LBL_ON)return null;const b={x,y,txt,col,del:false,sz:P.LBL_SZ};out.labels.push(b);return b};
+  const del=o=>{if(o)o.del=true};
+  const newLevel=(x1,i,price,isHigh,col,st,txt)=>({ln:mkLine(fx1(x1,i),price,i,price,col,sty(st)),lb:mkLabel(i,price,txt,col),price,isHigh,col,done:false,nm:txt,vl:null});
+  const push=(arr,lv,cap)=>{arr.push(lv);while(arr.length>cap){const o=arr.shift();del(o.ln);del(o.lb);del(o.vl)}};
+  const kzL=[],rthL=[],pdL=[],pwL=[],opens=[],kzBoxes=[];
+  const update=(arr,i,b)=>{for(const lv of arr){if(lv.done)continue;lv.ln.x2=i;if(lv.lb)lv.lb.x=i;const hit=lv.isHigh?b.high>lv.price:b.low<lv.price;
+    if(hit&&P.SWEPT!=="Keep extending"){lv.done=true;if(P.SWEPT==="Delete"){del(lv.ln);del(lv.lb)}else{lv.ln.st=2;if(lv.lb)lv.lb.col=ttNew(lv.col,50)}}}};
+  const S=(nm,col)=>({name:nm,col,active:false,hi:0,lo:0,hiBar:0,loBar:0,dt:"",bx:null});
+  const kz=[1,2,3,4].map(k=>S(P["KZ"+k+"_NM"],P["KZ"+k+"_C"])),rth=S("RTH",P.RTH_C);
+  const kzF=[1,2,3,4].map(k=>ttSessFn(P["KZ"+k+"_TM"])),rthF=ttSessFn(P.RTH_TM);
+  const FL_SESS=P.FL_MODE==="Flout"?"1500-0000":P.FL_MODE==="CBDR"?"1400-2000":P.FL_TM,FL_TAG=P.FL_MODE==="CBDR"?"CBDR":P.FL_MODE==="Flout"?"FL":"RNG",flF=ttSessFn(FL_SESS);
+  const pad=x=>x<10?"0"+x:String(x),clock=(hh,mm)=>{if(P.CLOCK!=="12-hour")return pad(hh)+":"+pad(mm);const h=hh%12===0?12:hh%12;return h+(mm===0?"":":"+pad(mm))+(hh<12?" AM":" PM")};
+  const fdate=d=>TT_DN[d.getUTCDay()]+" "+pad(d.getUTCDate())+" "+TT_MN[d.getUTCMonth()];
+  const fsess=(s,inS,i,b,ny,drawBox,drawLvl,arr,cap,lvCol,withDate)=>{
+    if(inS&&!s.active){s.active=true;s.hi=b.high;s.lo=b.low;s.hiBar=i;s.loBar=i;s.dt=fdate(ny);
+      if(drawBox&&inwin(i)){s.bx={x1:i,x2:i,top:b.high,bot:b.low,border:ttNew(s.col,60),bg:ttNew(s.col,+P.KZ_TR),txt:s.name,tcol:ttNew(s.col,30),al:"lt",del:false};out.boxes.push(s.bx);kzBoxes.push(s.bx);if(kzBoxes.length>(+P.KZ_KEEP)*4)del(kzBoxes.shift())}}
+    else if(inS){if(b.high>s.hi){s.hi=b.high;s.hiBar=i}if(b.low<s.lo){s.lo=b.low;s.loBar=i}if(s.bx){s.bx.top=s.hi;s.bx.bot=s.lo;s.bx.x2=i}}
+    else if(s.active){s.active=false;s.bx=null;if(drawLvl&&inwin(i)){const sfx=withDate?" "+s.dt:"";push(arr,newLevel(s.hiBar,i,s.hi,true,lvCol,"Solid",s.name+" H"+sfx),cap);push(arr,newLevel(s.loBar,i,s.lo,false,lvCol,"Solid",s.name+" L"+sfx),cap)}}};
+  let prevKey=null,prevDow=null,prevTd=null,rthLH=null,rthLL=null,rthLHB=null,rthLLB=null;
+  let flHi=null,flLo=null,flRange=null,flAct=false,flLive=false,flLines=[],flLbls=[];
+  let dHi=null,dLo=null,dHiB=0,dLoB=0,dName="",wHi=null,wLo=null,wHiB=0,wLoB=0,dBar=0,dayKey=0;
+  let c17=null,rthClose=null,rthCloseBar=null,prevInRth=false;const rG=[],dG=[],wG=[];
+  const fgap=(arr,keep,x1,prevC,newO,col,name,st,i,ny)=>{if(prevC==null||!(Math.abs(newO-prevC)>(+P.GP_MIN||0))||!inwinW(i))return;
+    const top=Math.max(prevC,newO),bot=Math.min(prevC,newO),x=fx1(x1,i),dn=name+" "+fdate(ny),g={nm:dn,bx:null,ce:null,top:null,bot:null,lb:null,lb2:null};
+    if(st==="Box"){g.bx={x1:x,x2:i,top,bot,border:ttNew(col,40),bg:col,txt:dn,tcol:ttNew(col,0),al:"rt",tiny:1,del:false};out.boxes.push(g.bx)}
+    else{const lc=ttNew(col,30);g.top=mkLine(x,top,i,top,lc,0);g.bot=mkLine(x,bot,i,bot,lc,0);g.nm=dn+(top===prevC?" close":" open");g.nm2=dn+(bot===prevC?" close":" open");g.lb=mkLabel(i,top,g.nm,lc);g.lb2=mkLabel(i,bot,g.nm2,lc)}
+    if(P.GP_CE)g.ce=mkLine(x,(top+bot)/2,i,(top+bot)/2,ttNew(col,30),1);
+    arr.push(g);while(arr.length>keep){const o=arr.shift();[o.bx,o.ce,o.top,o.bot,o.lb,o.lb2].forEach(del)}};
+  const extG=(arr,i)=>arr.forEach(g=>{if(g.bx)g.bx.x2=i;if(g.top){g.top.x2=i;g.bot.x2=i}if(g.ce)g.ce.x2=i;if(g.lb)g.lb.x=i;if(g.lb2)g.lb2.x=i});
+  let offH=null,off=0;
+  for(let i=0;i<n;i++){const b=v[i],t=b.time;const hr=Math.floor(t/3600);if(hr!==offH){offH=hr;off=tzOff(t,TZ)}
+    const ny=new Date((t+off)*1000),nm=ny.getUTCHours()*60+ny.getUTCMinutes(),td=new Date((t+off+6*3600)*1000),TD=t+6*3600;
+    const key=td.getUTCFullYear()*10000+td.getUTCMonth()*100+td.getUTCDate(),NEWDAY=i===0||key!==prevKey;prevKey=key;const DOW=td.getUTCDay()+1;let NEWWEEK=false;
+    if(NEWDAY){NEWWEEK=prevDow==null||DOW<=prevDow||TD-prevTd>6*86400;prevDow=DOW;prevTd=TD}
+    // sessions
+    const ins=k=>SESS_TF&&P["KZ"+(k+1)+"_ON"]&&kzF[k](nm);
+    for(let k=0;k<4;k++)fsess(kz[k],ins(k),i,b,ny,P.KZ_BOX,P.KZ_LVL,kzL,(+P.KZ_KEEP)*8,P["KZ"+(k+1)+"_C"],false);
+    const inRTH=SESS_TF&&P.RTH_ON&&rthF(nm);fsess(rth,inRTH,i,b,ny,false,P.RTH_LVL,rthL,(+P.RTH_KEEP)*2,P.RTH_C,true);
+    if(inRTH)out.bg.push([i,P.RTH_SH]);
+    if(rth.active&&P.RTH_LVL&&inwin(i)){if(!rthLH){rthLH=mkLine(rth.hiBar,rth.hi,i,rth.hi,P.RTH_C,0);rthLL=mkLine(rth.loBar,rth.lo,i,rth.lo,P.RTH_C,0);rthLHB=mkLabel(i,rth.hi,"RTH H",P.RTH_C);rthLLB=mkLabel(i,rth.lo,"RTH L",P.RTH_C)}
+      Object.assign(rthLH,{x1:fx1(rth.hiBar,i),y1:rth.hi,x2:i,y2:rth.hi});Object.assign(rthLL,{x1:fx1(rth.loBar,i),y1:rth.lo,x2:i,y2:rth.lo});if(rthLHB)Object.assign(rthLHB,{x:i,y:rth.hi});if(rthLLB)Object.assign(rthLLB,{x:i,y:rth.lo})}
+    else if(rthLH){[rthLH,rthLL,rthLHB,rthLLB].forEach(del);rthLH=rthLL=rthLHB=rthLLB=null}
+    // flout / cbdr
+    const inFl=P.FL_ON&&SESS_TF&&flF(nm);if(NEWDAY&&flLive)flLive=false;
+    if(inFl&&!flAct){flAct=true;flHi=b.high;flLo=b.low}else if(inFl){flHi=Math.max(flHi,b.high);flLo=Math.min(flLo,b.low)}
+    else if(flAct){flAct=false;flRange=flHi-flLo;
+      if(inwin(i)&&flRange>0&&(!(+P.FL_MAX)||flRange<=+P.FL_MAX)){flLines.forEach(del);flLbls.forEach(del);flLines=[];flLbls=[];
+        const fl=(pr,txt,st)=>{flLines.push(mkLine(i,pr,i,pr,P.FL_C,st));const lb=mkLabel(i,pr,txt,P.FL_C);if(lb)flLbls.push(lb)};
+        fl(flHi,FL_TAG+" H",0);fl(flLo,FL_TAG+" L",0);const step=P.FL_HALF?.5:1;for(let k=1;k<=Math.floor(+P.FL_SD/step);k++){const kk=k*step;fl(flHi+kk*flRange,FL_TAG+" +"+kk,2);fl(flLo-kk*flRange,FL_TAG+" -"+kk,2)}flLive=true}}
+    if(flLive){flLines.forEach(l=>l.x2=i);flLbls.forEach(l=>l.x=i)}
+    // previous week / day
+    if(NEWWEEK){if(wHi!=null&&P.PW_ON&&inwinW(i)&&(INTRA||DAILY)){push(pwL,newLevel(wHiB,i,wHi,true,P.PW_C,P.LV_STY,"PWH"),(+P.PW_N)*2);push(pwL,newLevel(wLoB,i,wLo,false,P.PW_C,P.LV_STY,"PWL"),(+P.PW_N)*2)}wHi=b.high;wLo=b.low;wHiB=i;wLoB=i}
+    else{if(b.high>wHi){wHi=b.high;wHiB=i}if(b.low<wLo){wLo=b.low;wLoB=i}}
+    if(NEWDAY){if(dHi!=null&&P.PD_ON&&inwin(i)&&INTRA){push(pdL,newLevel(dHiB,i,dHi,true,P.PD_C,P.LV_STY,"PDH "+dName),(+P.PD_N)*2);push(pdL,newLevel(dLoB,i,dLo,false,P.PD_C,P.LV_STY,"PDL "+dName),(+P.PD_N)*2)}
+      dHi=b.high;dLo=b.low;dHiB=i;dLoB=i;dBar=i;dName=TT_DN[DOW-1];dayKey=key}
+    else{if(b.high>dHi){dHi=b.high;dHiB=i}if(b.low<dLo){dLo=b.low;dLoB=i}}
+    // opening prices
+    if(NEWDAY)opens.forEach(lv=>lv.done=true);
+    const openLv=txt=>{const lv=newLevel(i,i,b.open,true,P.OP_C,"Dotted",txt);if(P.OP_VL)lv.vl=mkLine(i,b.low,i,b.high,ttNew(P.OP_C,70),2,1,1);push(opens,lv,(+P.OP_KEEP)*4)};
+    const at=(hh,mm)=>nm===hh*60+mm&&ny.getUTCSeconds()===0;
+    if(INTRA&&inwin(i)){if(P.OP18&&NEWDAY)openLv(clock(18,0));if(P.OP00&&at(0,0))openLv(clock(0,0));if(P.OP0830&&at(8,30))openLv(clock(8,30));if(P.OP0930&&at(9,30))openLv(clock(9,30))}
+    for(const lv of opens)if(!lv.done){lv.ln.x2=i;if(lv.lb)lv.lb.x=i}
+    // gaps
+    if(INTRA&&ny.getUTCHours()<17)c17=b.close;
+    const inRthRaw=rthF(nm),rthStart=inRthRaw&&!prevInRth;prevInRth=inRthRaw;
+    if(INTRA){if(rthStart&&P.RG_ON)fgap(rG,+P.RG_N,rthCloseBar,rthClose,b.open,P.RG_C,"RTH gap",P.RG_STY,i,ny);
+      if(NEWDAY&&i>0){if(NEWWEEK&&P.WG_ON)fgap(wG,+P.WG_N,i,c17,b.open,P.WG_C,"NWOG",P.DW_STY,i,ny);else if(!NEWWEEK&&P.DG_ON)fgap(dG,+P.DG_N,i,c17,b.open,P.DG_C,"NDOG",P.DW_STY,i,ny)}
+      if(inRthRaw){rthClose=b.close;rthCloseBar=i}}
+    extG(rG,i);extG(dG,i);extG(wG,i);
+    // level upkeep
+    update(kzL,i,b);update(rthL,i,b);update(pdL,i,b);update(pwL,i,b);
+  }
+  // daily ATR
+  const ATR=P.ATR_ON?ttAtr(ds,+P.ATR_LEN||14,TZ,v[last].time+tfSec(p)-1,dayKey):null;
+  if(ATR!=null&&P.ATR_LN&&INTRA){const x1=fx1(dBar,last),c=P.ATR_C;mkLine(x1,dLo+ATR,last,dLo+ATR,c,2);mkLine(x1,dHi-ATR,last,dHi-ATR,c,2);mkLabel(last,dLo+ATR,"ATR H",c);mkLabel(last,dHi-ATR,"ATR L",c)}
+  out.tol=ATR==null?ds.tick*.5:Math.max(ds.tick*.5,ATR*.02);
+  if(P.TBL_ON){const rows=[];if(ATR!=null){const used=(dHi-dLo)/ATR*100;rows.push(["ATR "+P.ATR_LEN,ATR.toFixed(ds.dec)],["Used",Math.round(used)+"%",used>=100]);}
+    if(P.FL_ON&&flRange!=null)rows.push([FL_TAG,flRange.toFixed(ds.dec)+(ATR?" ("+Math.round(flRange/ATR*100)+"%)":"")]);if(rows.length)out.panel={rows,pos:P.TBL_POS,sz:P.TBL_SZ}}
+  // labels sitting on the last bar get laid out side by side at draw time
+  out.labels=out.labels.filter(l=>!l.del);out.labels.forEach(l=>l.merge=l.x===last);
+  out.lines=out.lines.filter(l=>!l.del);out.boxes=out.boxes.filter(b=>!b.del);
+  return out}
+function ttGet(p,ind){const v=p.view,n=v.length;if(!n)return null;const lb=v[n-1],k=p.start+"|"+n+"|"+lb.time+"|"+lb.high+"|"+lb.low+"|"+lb.close+"|"+cfg(p).tf+"|"+JSON.stringify(ind.params);
+  if(ind._tk!==k){ind._tk=k;try{ind._to=ttRun(p,Object.assign(ttDefaults(),ind.params))}catch(e){ind._to=null;if(!ind._err){ind._err=1;toast("TTFM Levels: "+e.message)}}}return ind._to}
+function drawTTFM(p,g,pw,ph){if(selectMode)return;const L=cfg(p).ind.filter(i=>i.type==="ttfm"&&!i.hidden);if(!L.length)return;
+  const ts=p.chart.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=pr=>p.candle.priceToCoordinate(pr),bw=Math.max(1,(X(10)-X(0))/10),c=chartColors();
+  L.forEach(ind=>{const o=ttGet(p,ind);if(!o)return;g.save();
+    // RTH shade
+    let run=null;const flush=()=>{if(run){const x1=X(run[0])-bw/2,x2=X(run[1])+bw/2;if(x2>0&&x1<pw){g.fillStyle=ttCol(run[2]);g.fillRect(x1,0,x2-x1,ph)}run=null}};
+    o.bg.forEach(([i,col])=>{if(run&&i===run[1]+1)run[1]=i;else{flush();run=[i,i,col]}});flush();
+    o.boxes.forEach(b=>{const x1=X(b.x1),x2=X(b.x2),y1=Y(b.top),y2=Y(b.bot);if(x1==null||x2==null||y1==null||y2==null||x2<0||x1>pw)return;
+      g.fillStyle=ttCol(b.bg);g.fillRect(x1,y1,x2-x1,y2-y1);g.strokeStyle=ttCol(b.border);g.lineWidth=1;g.setLineDash([]);g.strokeRect(x1+.5,y1+.5,x2-x1,y2-y1);
+      if(b.txt){g.fillStyle=ttCol(b.tcol);g.font=(b.tiny?"9px ":"10px ")+FN;g.textBaseline="top";g.textAlign=b.al==="rt"?"right":"left";g.fillText(b.txt,b.al==="rt"?x2-3:x1+3,y1+2)}});
+    o.lines.forEach(l=>{let x1=X(l.x1),x2=X(l.x2);const y1=Y(l.y1),y2=Y(l.y2);if(x1==null||x2==null)return;
+      g.strokeStyle=ttCol(l.col);g.lineWidth=l.w;g.setLineDash(l.st===1?[6,4]:l.st===2?[2,3]:[]);g.beginPath();
+      if(l.ext){g.moveTo(x1+.5,0);g.lineTo(x1+.5,ph)}else{if(y1==null||y2==null||Math.max(x1,x2)<0||Math.min(x1,x2)>pw)return;g.moveTo(x1,Math.round(y1)+.5);g.lineTo(x2,Math.round(y2)+.5)}g.stroke()});
+    g.setLineDash([]);const fs={Tiny:9,Small:10,Normal:12}[ind.params.LBL_SZ||"Tiny"]||9;g.font=fs+"px "+FN;g.textBaseline="middle";g.textAlign="left";
+    const place=(l,x)=>{const y=Y(l.y);if(y==null||x>pw)return;g.fillStyle=ttCol(l.col);g.fillText(l.txt,x,y)};
+    o.labels.filter(l=>!l.merge).forEach(l=>{const x=X(l.x);if(x!=null)place(l,x+4)});
+    const m=o.labels.filter(l=>l.merge).sort((a,b)=>a.y-b.y),x0=X(o.lastI)+4;let head=null,off=0;
+    m.forEach(l=>{if(head==null||l.y-head>=o.tol){head=l.y;off=0}place(l,x0+off);off+=g.measureText(l.txt).width+10});
+    if(o.panel){const f={Small:10,Normal:11.5,Large:14}[o.panel.sz]||11.5;g.font=f+"px "+FN;const rh=f+8,w1=Math.max(...o.panel.rows.map(r=>g.measureText(r[0]).width)),w2=Math.max(...o.panel.rows.map(r=>g.measureText(r[1]).width)),W=w1+w2+28,Hh=rh*o.panel.rows.length+6;
+      const pos=o.panel.pos,px=/right/.test(pos)?pw-W-10:10,py=/Top/.test(pos)?10:ph-Hh-10;
+      g.fillStyle=hexA(c.bg,.85);g.fillRect(px,py,W,Hh);g.strokeStyle=hexA(c.fg,.2);g.strokeRect(px+.5,py+.5,W,Hh);
+      o.panel.rows.forEach((r,k)=>{g.fillStyle=r[2]?"#F23645":c.fg;g.fillText(r[0],px+9,py+3+rh*k+rh/2);g.fillText(r[1],px+19+w1,py+3+rh*k+rh/2)})}
+    g.restore()})}
+function ttEditor(p,k){const ind=cfg(p).ind[k],P=Object.assign(ttDefaults(),ind.params);let tab=0;
+  const field=([key,lbl,type,,opts])=>{const v=P[key],id="tt_"+key;
+    if(type==="bool")return'<label class="frow tt-chk"><span><input type="checkbox" data-tt="'+key+'"'+(v?" checked":"")+'> '+esc(lbl)+"</span></label>";
+    if(type==="col")return'<div class="frow"><span>'+esc(lbl)+"</span>"+cbtn('data-ttc="'+key+'"',v.c,lbl,v.op)+"</div>";
+    if(type==="opt")return'<div class="frow"><label for="'+id+'">'+esc(lbl)+'</label><select id="'+id+'" data-tt="'+key+'">'+opts.map(o=>"<option"+(o===v?" selected":"")+">"+esc(o)+"</option>").join("")+"</select></div>";
+    return'<div class="frow"><label for="'+id+'">'+esc(lbl)+'</label><input id="'+id+'" data-tt="'+key+'" data-ty="'+type+'" '+(type==="int"||type==="num"?'type="number" step="'+(type==="int"?1:"any")+'"':'type="text"')+' value="'+esc(v)+'" style="width:130px"></div>'};
+  modal('<h3>Levels settings <button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="tt-body">'+TT_SCHEMA.map(([g,f])=>'<details class="tt-grp"'+(g==="General"?" open":"")+"><summary>"+esc(g)+"</summary>"+f.map(field).join("")+"</details>").join("")+'</div><div class="inl"><button class="btn ghost" id="ttReset">Reset settings</button><span class="grow"></span><button class="btn" data-close>Cancel</button><button class="btn solid" id="ttOk">Ok</button></div>');
+  const dlg=$("dialog");dlg.querySelectorAll("[data-ttc]").forEach(b=>b.onclick=()=>{const key=b.dataset.ttc;colorPop(b,{color:P[key].c,op:P[key].op,opacity:true},(c,op)=>{P[key]={c,op};b.querySelector("span").style.background=c;b.querySelector("span").style.opacity=op})});
+  $("ttReset").onclick=()=>{ind.params=ttDefaults();ind._tk=null;closeModal();ttEditor(p,k)};
+  $("ttOk").onclick=()=>{dlg.querySelectorAll("[data-tt]").forEach(i=>{const key=i.dataset.tt;if(i.type==="checkbox")P[key]=i.checked;else if(i.dataset.ty==="int"||i.dataset.ty==="num"){const n=+i.value;if(isFinite(n))P[key]=i.dataset.ty==="int"?Math.round(n):n}else P[key]=i.value});
+    ind.params=P;ind._tk=null;ind._err=0;p.dirty=true;renderLegends();save();closeModal()}}
+
+IND.ttfm={name:"TTFM Levels",desc:"Kill zones, RTH, PDH/PDL, PWH/PWL, opens, gaps, daily ATR, Flout/CBDR",params:ttDefaults(),calc:()=>[]};
 const _lsave=save;save=function(){_lsave();if(liveOn)liveSave()};
 function boot2(){setTimeout(warmAgg,2500);
 const st0=load(LS);
