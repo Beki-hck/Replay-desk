@@ -67,7 +67,7 @@ header.top{display:flex;align-items:center;gap:8px;padding:7px 10px;background:v
 .menu-pop button:hover{background:var(--hover)}
 
 /* main */
-.main{display:grid;grid-template-columns:auto minmax(0,1fr) var(--dockW) 46px;min-height:0}
+.main{display:grid;grid-template-columns:auto minmax(0,1fr) min(var(--dockW),30vw) 46px;min-height:0}
 .main.dock-closed{grid-template-columns:auto minmax(0,1fr) 0 46px}
 .main.dock-closed #dock{display:none}
 .main>#dock{grid-column:3}.main>#icons{grid-column:4}
@@ -327,6 +327,7 @@ footer select{height:24px;font-size:12px;padding:0 4px}
   header.top,footer.status{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:1180px){#rtBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#undoBtn,#redoBtn,#undoBtn+#redoBtn+.vsep{display:none}#layoutSeg [data-l="2h"]:not([aria-pressed="true"]),#layoutSeg [data-l="3"]:not([aria-pressed="true"]){display:none}}
 
 /* round 4 */
 .pop{position:fixed;z-index:95;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:10px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 12px)}
@@ -345,9 +346,10 @@ footer select{height:24px;font-size:12px;padding:0 4px}
 .vunits{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12.5px}
 .spop{width:300px} .spop .toggle{align-items:flex-start;gap:8px} .spop .toggle small{display:block;color:var(--muted);font-weight:500;font-size:12px;margin-top:2px}
 #syncTop[aria-pressed="true"]{background:var(--hover)} #syncTop[aria-pressed="true"] svg{color:var(--accent)}
-.resetv{position:absolute;right:68px;top:8px;z-index:7;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 90%,transparent);color:var(--muted);display:grid;place-items:center;opacity:0;transition:opacity .15s;cursor:pointer}
-.pane:hover .resetv,.resetv:focus-visible{opacity:1} .resetv:hover{color:var(--fg);border-color:var(--accent)}
-@media (hover:none){.resetv{opacity:1}}
+.cnav{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:7;display:flex;gap:6px;opacity:0;transition:opacity .15s;pointer-events:none}.cnav .gap{width:10px}.cnav{bottom:100px}.pane:hover .cnav,.cnav:focus-within{opacity:1;pointer-events:auto}
+.resetv{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 92%,transparent);color:var(--muted);display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.resetv:hover{color:var(--fg);border-color:var(--accent)}
+@media (hover:none){.cnav{opacity:1;pointer-events:auto}}
 .lrow.inds{flex-direction:column;align-items:flex-start;gap:3px}
 .ichip .iname{white-space:nowrap} .ichip.off{opacity:.55} .ichip.off .iname{text-decoration:line-through}
 .sub{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
@@ -417,7 +419,8 @@ select option,select optgroup{background:var(--panel);color:var(--fg)}
 .ssgo{all:unset;flex:1;cursor:pointer;display:flex;flex-direction:column;padding:6px 10px}.ssgo b{font-size:13px}.ssgo small{color:var(--muted);font-size:12px}.ssimp{border-top:1px solid var(--line);margin-top:4px;border-radius:0}
 .scalebtns{position:absolute;right:4px;bottom:3px;z-index:6;display:flex;gap:1px}
 .scalebtns button{all:unset;cursor:pointer;font:600 10.5px var(--font-num);color:var(--muted);padding:3px 4px;border-radius:4px}.scalebtns button:hover{background:var(--hover);color:var(--fg)}.scalebtns button[aria-pressed="true"]{color:var(--accent)}
-.whead.lw,.wrow.lw{grid-template-columns:1fr 84px 64px 64px 18px}
+.whead.lw,.wrow.lw{grid-template-columns:minmax(44px,1fr) minmax(0,84px) minmax(0,64px) minmax(0,64px) 16px;gap:3px}.wrow.lw .num{overflow:hidden;white-space:nowrap}
+@media (max-width:1180px){.whead.lw,.wrow.lw{grid-template-columns:minmax(44px,1fr) minmax(0,84px) minmax(0,64px) 16px}.whead.lw>:nth-child(3),.wrow.lw>:nth-child(3){display:none}}
 body.live #icons [data-p=trade],body.live #icons [data-p=positions],body.live #icons [data-p=journal],body.live #icons [data-p=prop]{display:none}
 #liveBtn{display:inline-flex;align-items:center;gap:6px}
 .wlist{display:flex;flex-direction:column;font-size:13px}.whead,.wrow{display:grid;grid-template-columns:1fr 90px 70px 24px;align-items:center;gap:4px;padding:4px 6px;border-radius:6px}
@@ -750,6 +753,10 @@ for (let i = 0; i < bars.t.length; i++) {
   out.push(level);
 }
 return { "NY open": out };`;
+function pineSwap(ind){const code=ind.params&&ind.params.code||"";if(!/(^|\n)\s*(\/\/@version|indicator\s*\()/.test(code))return false;
+  const nm=(code.match(/indicator\s*\(\s*["']([^"']+)/)||[])[1]||ind.title||"",k=/model/i.test(nm)?"ttm":/level|ttfm/i.test(nm)?"ttfm":null;
+  if(!k){if(!ind._perr){ind._perr=1;toast("“"+(ind.title||nm)+"” is a Pine Script. Pine can't run here; only TTFM Levels and TTFM Model are built in.")}return false}
+  ind.type=k;ind.params={};delete ind.fn;delete ind.title;setTimeout(()=>{renderLegends();panes.forEach(markDirty);save()},0);toast("“"+nm+"” is your Pine script, now running as the built-in "+PINE[k].name+".");return true}
 function compileCustom(code){try{return new Function("bars","helpers",code)}catch(e){toast("Script error: "+e.message);return null}}
 
 // ================= state =================
@@ -891,6 +898,7 @@ function rebuildIndicators(p){
   let paneIdx=0;
   cfg(p).ind.forEach((ind,k)=>{
     const def=IND[ind.type];if(!def||ind.hidden)return;
+    if(def.custom&&pineSwap(ind))return;
     if(def.custom&&!ind.fn)ind.fn=compileCustom(ind.params.code||"");
     const pi=def.pane?++paneIdx:0;
     const outs=safeCalc(def,ind,cols(p.view.length?p.view:[{time:0,open:1,high:1,low:1,close:1}]));
@@ -1977,9 +1985,19 @@ function hhmm(d){const h=d.getUTCHours(),m=pad2(d.getUTCMinutes());return G.csty
 
 // ================= reset view =================
 function resetView(p){if(!p)return;p.chart.timeScale().applyOptions({barSpacing:8,rightOffset:12});p.chart.timeScale().scrollToRealTime();p.chart.priceScale("right").applyOptions({autoScale:true});p.dirty=true;if(G.syncTime)setTimeout(()=>alignFrom(p),0)}
-function addResetBtn(p){const b=document.createElement("button");b.className="resetv";b.setAttribute("aria-label","Reset chart view");b.title="Reset chart view (Alt+Shift+R)";
-  b.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg>';
-  b.addEventListener("pointerdown",e=>e.stopPropagation());b.onclick=()=>resetView(p);p.el.appendChild(b)}
+function addResetBtn(p){const w=document.createElement("div");w.className="cnav";w.setAttribute("role","toolbar");w.setAttribute("aria-label","Chart navigation");
+  const sv=d=>'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+  const B=[["out","Zoom out",'<path d="M5 12h14"/>'],["in","Zoom in",'<path d="M5 12h14M12 5v14"/>'],0,["left","Scroll left",'<path d="M15 6l-6 6 6 6"/>'],["right","Scroll right",'<path d="M9 6l6 6-6 6"/>'],0,["reset","Reset chart view (Alt+Shift+R)",'<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/>']];
+  w.innerHTML=B.map(b=>b?'<button class="resetv" data-nav="'+b[0]+'" aria-label="'+b[1]+'" title="'+b[1]+'">'+sv(b[2])+'</button>':'<span class="gap"></span>').join("");
+  const act=k=>{const ts=p.chart.timeScale();if(k==="reset")return resetView(p);
+    if(k==="in"||k==="out"){const o=ts.options(),bs=clamp(o.barSpacing*(k==="in"?1.25:0.8),0.5,60);ts.applyOptions({barSpacing:bs})}
+    else{const n=Math.max(3,Math.round(ts.width()/Math.max(1,ts.options().barSpacing)/12));ts.scrollToPosition(ts.scrollPosition()+(k==="right"?n:-n),false)}
+    p.dirty=true};
+  let rep=null;const stop=()=>{clearTimeout(rep);clearInterval(rep);rep=null};
+  w.addEventListener("pointerdown",e=>{e.stopPropagation();const b=e.target.closest("[data-nav]");if(!b)return;e.preventDefault();const k=b.dataset.nav;act(k);if(k!=="reset")rep=setTimeout(()=>{rep=setInterval(()=>act(k),70)},350)});
+  ["pointerup","pointerleave","pointercancel"].forEach(t=>w.addEventListener(t,stop));
+  w.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.dataset.nav){e.preventDefault();act(e.target.dataset.nav)}});
+  p.el.appendChild(w)}
 
 // ================= sync across charts =================
 function lgOfTime(p,t){const v=p.view,n=v.length;if(!n)return null;const sec=tfSec(p);if(t<=v[0].time)return(t-v[0].time)/sec;if(t>=v[n-1].time)return n-1+(t-v[n-1].time)/sec;
