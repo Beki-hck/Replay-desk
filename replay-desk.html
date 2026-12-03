@@ -417,6 +417,9 @@ select option,select optgroup{background:var(--panel);color:var(--fg)}
 .ssgo{all:unset;flex:1;cursor:pointer;display:flex;flex-direction:column;padding:6px 10px}.ssgo b{font-size:13px}.ssgo small{color:var(--muted);font-size:12px}.ssimp{border-top:1px solid var(--line);margin-top:4px;border-radius:0}
 .scalebtns{position:absolute;right:4px;bottom:3px;z-index:6;display:flex;gap:1px}
 .scalebtns button{all:unset;cursor:pointer;font:600 10.5px var(--font-num);color:var(--muted);padding:3px 4px;border-radius:4px}.scalebtns button:hover{background:var(--hover);color:var(--fg)}.scalebtns button[aria-pressed="true"]{color:var(--accent)}
+.whead.lw,.wrow.lw{grid-template-columns:1fr 84px 64px 64px 18px}
+body.live #icons [data-p=trade],body.live #icons [data-p=positions],body.live #icons [data-p=journal],body.live #icons [data-p=prop]{display:none}
+#liveBtn{display:inline-flex;align-items:center;gap:6px}
 .wlist{display:flex;flex-direction:column;font-size:13px}.whead,.wrow{display:grid;grid-template-columns:1fr 90px 70px 24px;align-items:center;gap:4px;padding:4px 6px;border-radius:6px}
 .whead{color:var(--muted);font-size:12px}.wrow:hover,.wrow.cur{background:var(--hover)}.wgo{all:unset;cursor:pointer;font-weight:700}.wrow .num{text-align:right;font-family:var(--font-num)}.wx{all:unset;cursor:pointer;color:var(--muted);text-align:center}.wx:hover{color:var(--fg)}
 .indlist .mrow{display:flex;align-items:center;gap:4px}.indlist .mrow > button[data-k]{flex:1}
@@ -467,7 +470,7 @@ select option,select optgroup{background:var(--panel);color:var(--fg)}
 .aigrade{display:flex;gap:10px;align-items:flex-start}.aiscore{flex:none;width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:16px;background:rgba(34,195,166,.14);color:var(--up)}.aiscore.warn{background:rgba(255,181,71,.14);color:var(--accent)}.aiscore.bad{background:rgba(255,107,129,.14);color:var(--down)}
 .aichk{display:flex;gap:8px;font-size:12px;line-height:1.4;margin-bottom:6px}.aichk>span{flex:none;width:18px;font-weight:800}.aichk .ok{color:var(--up)}.aichk .bad{color:var(--down)}.aichk .na{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.aispin{animation:none}}
-body.live #rbar,body.live #sessSel,body.live #newSessBtn,body.live .otb,body.live #ticket,body.live #ticketWin,body.live #jumpDate,body.live #jumpBtn,body.live #dataNotice{display:none!important}
+body.live #scrub,body.live #rbar,body.live #sessSel,body.live #newSessBtn,body.live .otb,body.live #ticket,body.live #ticketWin,body.live #jumpDate,body.live #jumpBtn,body.live #dataNotice{display:none!important}
 body.live #ticketSlot::before{content:"Practice trading works in replay mode. Live mode is for charting.";display:block;padding:14px;font-size:12.5px;color:var(--muted)}
 .livebtn .ldot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
 .livebtn[data-st=on] .ldot{background:var(--up);box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}
@@ -2568,6 +2571,7 @@ function tfKey(e){if(G.view!=="chart"||e.ctrlKey||e.metaKey||e.altKey)return fal
   if(tfBuf&&k==="Escape"){tfBuf="";tfBox().hidden=true;return true}return false}
 
 document.addEventListener("keydown",e=>{if(!$("modal").hidden)return;if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))return;
+  if(liveOn&&G.view==="chart"&&!tfBuf&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^[a-zA-Z]$/.test(e.key)&&!curPop){e.preventDefault();const p=activePane();openSymSearch(p,p.el.querySelector(".symbtn")||$("hdrChart"));setTimeout(()=>{const i=document.querySelector(".ssin");if(i){i.value=e.key;i.dispatchEvent(new Event("input"))}},30);return}
   if(tfKey(e)){e.preventDefault();e.stopImmediatePropagation();return}
   if(G.view!=="chart")return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
   if((k==="delete"||k==="backspace")&&multi.length){e.preventDefault();e.stopImmediatePropagation();deleteMulti();return}
@@ -2840,16 +2844,16 @@ function openSymSearch(p,anchor){const W=G.watch||(G.watch=[]);
 
 // ---- watchlist (dock panel) ----
 DOCK.splice(1,0,["watch","Watchlist",'<path d="M4 6h16M4 12h16M4 18h10"/><path d="m19 15 1 2 2 .3-1.5 1.4.4 2.1L19 20l-1.9.8.4-2.1L16 17.3l2-.3z"/>']);
-function watchUI(){const host=$("watchPanel");if(!host||host.hidden)return;const W=(G.watch||[]).filter(id=>DS[id]),cur=cfg(activePane()).ds;
+function watchUI(){const host=$("watchPanel");if(!host||host.hidden)return;if(liveOn)return liveWatchUI(host);const W=(G.watch||[]).filter(id=>DS[id]),cur=cfg(activePane()).ds;
   host.innerHTML='<div class="card"><h4><span>Watchlist</span><button class="btn sm" data-wadd>Add symbol</button></h4>'+(W.length?'<div class="wlist"><div class="whead"><span>Symbol</span><span>Last</span><span>Chg %</span><span></span></div>'+W.map(id=>{const d=DS[id],l=symLast(id);return'<div class="wrow'+(id===cur?" cur":"")+'"><button class="wgo" data-wgo="'+esc(id)+'">'+esc(d.symbol)+'</button><span class="num">'+(l?l.c.toFixed(l.dec):"—")+'</span><span class="num '+(l&&l.ch!=null?(l.ch>=0?"up":"down"):"")+'">'+(l&&l.ch!=null?(l.ch>=0?"+":"")+l.ch.toFixed(2)+"%":"—")+'</span><button class="wx" data-wrm="'+esc(id)+'" aria-label="Remove '+esc(d.symbol)+'">✕</button></div>'}).join("")+"</div>":'<p class="muted" style="margin:0;font-size:13px">Empty. Click <b>Add symbol</b>, or the star next to a symbol in the search box.</p>')+'<p class="muted" style="margin:0;font-size:12px">Prices are at the current replay time. Change is versus 24 hours earlier.</p></div>'}
 function bindWatch(){const host=$("watchPanel");if(!host)return;host.addEventListener("click",e=>{const g=e.target.closest("[data-wgo]"),r=e.target.closest("[data-wrm]");
   if(g){setSym(activePane(),g.dataset.wgo);watchUI();return}if(r){G.watch=G.watch.filter(x=>x!==r.dataset.wrm);save();watchUI();return}
   if(e.target.closest("[data-wadd]"))openSymSearch(activePane(),e.target.closest("[data-wadd]"))})}
-let _wT=null;setInterval(()=>{try{if(G.dock&&G.dock.open&&G.dock.panel==="watch"&&S().T!==_wT){_wT=S().T;watchUI()}}catch(e){}},1000);
+let _wT=null;setInterval(()=>{try{if(G.dock&&G.dock.open&&G.dock.panel==="watch"&&(liveOn||S().T!==_wT)){_wT=S().T;watchUI()}}catch(e){}},1000);
 
 // ================= main ui refresh =================
 function ui(all=true){
-  const s=S(),T=s.T;$("clock").innerHTML="<b>"+fmtT(T,true)+"</b> "+esc(tzShort());
+  const s=S(),T=s.T;$("clock").innerHTML="<b>"+fmtT(liveOn?Math.floor(Date.now()/1000):T,true)+"</b> "+esc(tzShort());$("clock").title=liveOn?"Current time":"Replay time";
   const[a,b]=range(),f=b>a?clamp((T-a)/(b-a),0,1):0;$("scrubFill").style.width=(f*100)+"%";$("scrubKnob").style.left=(f*100)+"%";
   ticketUI();acctUI();posUI();
   if(all){journalUI();if(G.view==="dash")renderDash()}
@@ -3670,7 +3674,7 @@ const LV={st:load(LIVE_LS)||{on:false,epics:["US100","US500","US30"],names:{},pa
 function liveSave(){if(liveOn)LV.st.panes=G.panes;try{localStorage.setItem(LIVE_LS,JSON.stringify(LV.st))}catch(e){}}
 function liveCred(){try{return JSON.parse(localStorage.getItem(LIVE_CRED)||"null")}catch(e){return null}}
 const liveId=e=>"LIVE:"+e;
-function liveReg(epic){const id=liveId(epic);if(!DS[id])registerDs(id,(LV.st.names[epic]||epic)+" · Live","live",null,()=>[],/US|DE|UK|J225|HK/.test(epic)?20000:1);return id}
+function liveReg(epic){const id=liveId(epic);if(!DS[id])registerDs(id,epic,"live",null,()=>[],/US|DE|UK|J225|HK/.test(epic)?20000:1);return id}
 // one request at a time, ~8/s max (Capital.com limit is 10/s)
 function capReq(path,opt){const run=async()=>{await new Promise(r=>setTimeout(r,125));
     const h=Object.assign({"Content-Type":"application/json"},LV.cst?{CST:LV.cst,"X-SECURITY-TOKEN":LV.xst}:{},(opt&&opt.headers)||{});
@@ -3749,11 +3753,13 @@ function liveEnter(resume){if(!liveCred()){liveDialog();return}
   if(liveOn)return;liveOn=true;LV.st.on=true;LV.st.epics.forEach(liveReg);
   if(resume&&LV.st.panes)G.panes=LV.st.panes;
   if(!resume){LV.st.rpanes=G.panes;G.panes=LV.st.panes||G.panes.map((c,i)=>({ds:liveId(LV.st.epics[i%LV.st.epics.length]),tf:LIVE_DEF_TF[i],sess:"ETH",ind:JSON.parse(JSON.stringify(c.ind||[]))}))}
-  liveSave();document.body.classList.add("live");if(playing)pause();
-  buildPanes();renderHdr();ui();save();liveConnect()}
-function liveExit(){if(!liveOn)return;liveDisconnect();liveOn=false;LV.st.panes=G.panes;G.panes=LV.st.rpanes||G.panes;LV.st.rpanes=null;liveSave();document.body.classList.remove("live");buildPanes();renderHdr();ui();save()}
+  LV.st.mode="live";if(!resume)LV.st.rdock=G.dock.panel;G.dock.open=true;G.dock.panel="watch";
+  liveSave();document.body.classList.add("live");if(playing)pause();if(G.view!=="chart")setView("chart");
+  buildPanes();applyDock();renderHdr();ui();save();liveModeUI();liveConnect()}
+function liveExit(){if(!liveOn)return;liveDisconnect();liveOn=false;LV.st.mode="replay";if(G.dock.panel==="watch")G.dock.panel=LV.st.rdock||"trade";LV.st.panes=G.panes;G.panes=LV.st.rpanes||G.panes;LV.st.rpanes=null;liveSave();document.body.classList.remove("live");buildPanes();applyDock();renderHdr();ui();save();liveModeUI()}
+function liveModeUI(){const cb=document.querySelector('#viewSeg [data-v="chart"]');if(cb&&liveOn&&G.view==="chart")cb.setAttribute("aria-pressed","false");const lb=$("liveBtn");if(lb)lb.setAttribute("aria-pressed",String(liveOn&&G.view==="chart"))}
 function liveStatus(s,msg){LV.status=s;LV.msg=msg||"";liveChip()}
-function liveChip(){const b=$("liveBtn");if(!b)return;b.dataset.st=liveOn?LV.status:"off";b.setAttribute("aria-pressed",String(liveOn));
+function liveChip(){const b=$("liveBtn");if(!b)return;b.dataset.st=liveOn?LV.status:"off";liveModeUI();
   const p=activePane(),ds=p&&dsOf(p),q=ds&&ds.source==="live"?LV.quotes[ds.id.slice(5)]:null;
   const age=LV.lastTick?Math.round((Date.now()-LV.lastTick)/1000):null;
   b.title=!liveOn?"Switch to live charts (Capital.com)":LV.status==="err"?LV.msg:LV.status==="wait"?LV.msg:age==null||age>120?"Connected. No price updates right now (market may be closed).":"Live. Last update "+age+"s ago";
@@ -3787,9 +3793,11 @@ function liveDialog(){const c=liveCred()||{},on=liveOn;
     if(liveOn){liveReg(ep);wsSend("OHLCMarketData.subscribe",{epics:[ep],resolutions:["MINUTE"],type:"classic"});wsSend("marketData.subscribe",{epics:[ep]});try{await liveLoad(ep);toast(ep+" added. Pick it from a chart's symbol menu.")}catch(err){toast(ep+": "+err.message)}}}}
 function liveBoot(){const h=$("viewSeg");if(!h)return;
   h.insertAdjacentHTML("afterend",'<button class="btn livebtn" id="liveBtn" aria-pressed="false" data-st="off"><span class="ldot" aria-hidden="true"></span><span id="liveTxt">Live</span></button><button class="btn icon ghost" id="liveCfg" aria-label="Live chart settings" title="Live chart settings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>');
-  $("liveBtn").onclick=()=>{if(liveOn)liveExit();else liveEnter()};$("liveCfg").onclick=liveDialog;
+  const seg=$("viewSeg"),cb=seg.querySelector('[data-v="chart"]');cb.textContent="Replay";seg.insertBefore($("liveBtn"),cb);$("liveBtn").classList.remove("btn");
+  $("liveBtn").onclick=()=>{if(!liveOn)liveEnter();else if(G.view!=="chart")setView("chart")};cb.addEventListener("click",()=>{if(liveOn)liveExit()});$("liveCfg").onclick=liveDialog;
+  const _sv=setView;setView=function(v){_sv(v);liveModeUI()};
   setInterval(liveChip,5000);
-  if(LV.st.on&&liveCred()){LV.st.on=false;liveEnter(true)}else{if(LV.st.on&&LV.st.rpanes){G.panes=LV.st.rpanes;LV.st.rpanes=null;buildPanes();save()}LV.st.on=false;liveSave();liveChip()}}
+  if(liveCred()&&(LV.st.on||LV.st.mode!=="replay")){const r=!!LV.st.on;LV.st.on=false;liveEnter(r)}else{if(LV.st.on&&LV.st.rpanes){G.panes=LV.st.rpanes;LV.st.rpanes=null;buildPanes();save()}LV.st.on=false;liveSave();liveChip()}}
 
 // ================= TTFM Levels (port of Beki's Pine indicator) =================
 const TT_SCHEMA=[
@@ -4180,8 +4188,17 @@ IND.ttm={name:"TTFM Model",desc:"Fractal model C2/C3/C4, CISD, T-Spot, SMT/PSP, 
 function drawCountdown(p,g,pw,ph,W){if(!liveOn||!p.view.length||G.cstyle.countdown===false)return;const lb=p.view[p.view.length-1],y=p.candle.priceToCoordinate(lb.close);if(y==null||y<0||y>ph)return;
   const left=Math.round(lb.time+tfSec(p)-Date.now()/1000);if(left<=0||left>40*86400)return;const d=Math.floor(left/86400),hh=Math.floor(left%86400/3600),mm=Math.floor(left%3600/60),ss=left%60,P2=x=>String(x).padStart(2,"0");
   const txt=d?d+"d "+P2(hh)+"h":hh?P2(hh)+":"+P2(mm)+":"+P2(ss):P2(mm)+":"+P2(ss),c=chartColors(),col=lb.close>=lb.open?c.up:c.down;
-  g.save();g.font=(+(G.cstyle.font||11))+"px "+FN;const h=(+(G.cstyle.font||11))+6;g.fillStyle=col;g.fillRect(pw+1,Math.round(y+h/2),W-pw-1,h);g.fillStyle="#fff";g.textBaseline="middle";g.textAlign="left";g.fillText(txt,pw+6,Math.round(y+h)+.5);g.restore()}
-setInterval(()=>{if(liveOn&&G.view==="chart")panes.forEach(p=>p.dirty=true)},1000);
+  g.save();const fs=+(G.cstyle.font||11);g.font="600 "+fs+"px "+FN;const h=fs+7,m=/^#([0-9a-f]{6})$/i.exec(col),n=m?parseInt(m[1],16):0,lum=m?(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255:0;g.fillStyle=col;g.fillRect(pw+1,Math.round(y+h/2)-1,W-pw-1,h+1);g.fillStyle=lum>0.6?"#111":"#fff";g.textBaseline="middle";g.textAlign="left";g.fillText(txt,pw+6,Math.round(y+h)-.5);g.restore()}
+setInterval(()=>{if(liveOn&&G.view==="chart"){panes.forEach(p=>p.dirty=true);const c=$("clock");if(c)c.innerHTML="<b>"+fmtT(Math.floor(Date.now()/1000),true)+"</b> "+esc(tzShort())}},1000);
+function liveWatchUI(host){const cur=cfg(activePane()).ds;
+  const row=e=>{const id=liveId(e),d=DS[id],q=LV.quotes[e],b=d&&d.bars&&d.bars.length?d.bars:null,dec=d?d.dec:2,last=q?+q.bid:b?b[b.length-1].c:null;
+    let pc=null;if(b){const t=b[b.length-1].t,dk=x=>{const o=tzOff(x,"America/New_York");return Math.floor((x+o+6*3600)/86400)},today=dk(t);for(let i=b.length-1;i>=0;i--)if(dk(b[i].t)<today){pc=b[i].c;break}}
+    const ch=last!=null&&pc!=null?last-pc:null,chp=ch!=null?ch/pc*100:null,cls=ch==null?"":ch>=0?"up":"down";
+    return'<div class="wrow lw'+(id===cur?" cur":"")+'"><button class="wgo" data-wgo="'+esc(id)+'" title="'+esc(LV.st.names[e]||e)+'">'+esc(e)+'</button><span class="num">'+(last!=null?last.toFixed(dec):"—")+'</span><span class="num '+cls+'">'+(ch!=null?(ch>=0?"+":"")+ch.toFixed(dec):"—")+'</span><span class="num '+cls+'">'+(chp!=null?(chp>=0?"+":"")+chp.toFixed(2)+"%":"—")+'</span><button class="wx" data-lwrm="'+esc(e)+'" aria-label="Remove '+esc(e)+'">✕</button></div>'};
+  host.innerHTML='<div class="card"><h4><span class="muted" style="font-weight:600;font-size:12px">Capital.com · live</span><button class="btn sm" data-lwadd>Add symbol</button></h4><div class="wlist"><div class="whead lw"><span>Symbol</span><span>Last</span><span>Chg</span><span>Chg%</span><span></span></div>'+LV.st.epics.map(row).join("")+'</div><p class="muted" style="margin:0;font-size:12px">Live prices from Capital.com. Change is since the 6 PM New York open. Click a symbol to show it on the selected chart.</p></div>'}
+document.addEventListener("click",e=>{const host=$("watchPanel");if(!liveOn||!host||!host.contains(e.target))return;const r=e.target.closest("[data-lwrm]");
+  if(r){e.stopPropagation();if(LV.st.epics.length<2){toast("Keep at least one market.");return}const ep=r.dataset.lwrm;LV.st.epics=LV.st.epics.filter(x=>x!==ep);liveSave();wsSend("OHLCMarketData.unsubscribe",{epics:[ep],resolutions:["MINUTE"],type:"classic"});wsSend("marketData.unsubscribe",{epics:[ep]});watchUI();return}
+  if(e.target.closest("[data-lwadd]")){e.stopPropagation();liveDialog();setTimeout(()=>{const q=$("lvQ");if(q)q.focus()},60)}},true);
 const _lsave=save;save=function(){_lsave();if(liveOn)liveSave()};
 function boot2(){setTimeout(warmAgg,2500);
 const st0=load(LS);

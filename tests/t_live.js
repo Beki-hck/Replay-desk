@@ -47,6 +47,9 @@ let calls=[];
  r=await pg.evaluate(()=>{const p=window.__rd.panes[0];return p.view[p.view.length-1].close});ok(r===21507,'5m candle follows stream ('+r+')');
  wsRef.send(JSON.stringify({destination:'quote',payload:{epic:'US100',bid:21507.2,ofr:21508.1,timestamp:(lastT+7*60+30)*1000}}));await pg.waitForTimeout(300);
  await pg.waitForTimeout(1200);await pg.screenshot({path:'/home/claude/t/cd.png',clip:{x:900,y:60,width:600,height:500}});r=await pg.evaluate(()=>{const b=window.__rd.DS['LIVE:US100'].bars;return b[b.length-1]});console.log('lastbar',JSON.stringify(r));ok(r.c===21507.2,'quote moves live candle');ok(/21507/.test(await pg.textContent('#liveTxt')),'quote in chip: '+await pg.textContent('#liveTxt'));
+ r=await pg.evaluate(()=>({panel:window.__rd.G.dock.panel,rows:[...document.querySelectorAll('#watchPanel .wrow')].map(x=>x.textContent)}));console.log(JSON.stringify(r));ok(r.panel==='watch'&&r.rows.length===3&&/US100/.test(r.rows[0]),'watchlist shows live markets');
+ ok(await pg.evaluate(()=>document.querySelector('#viewSeg [data-v="chart"]').textContent==='Replay'&&document.getElementById('liveBtn').getAttribute('aria-pressed')==='true'),'Live/Replay switch');
+ await pg.mouse.click(400,400);await pg.keyboard.press('u');await pg.waitForTimeout(300);ok(await pg.evaluate(()=>{const i=document.querySelector('.ssin');return i&&i.value==='u'}),'typing opens symbol search');await pg.keyboard.press('Escape');
  // drawing on live chart persists
  const n0=await pg.evaluate(()=>{const r=window.__rd;r.setTool('hline');return(r.G.drawings['LIVE:US100']||[]).length});
  const bx=await pg.evaluate(()=>{const e=window.__rd.panes[0].chartEl.getBoundingClientRect();return{x:e.left+300,y:e.top+200}});
