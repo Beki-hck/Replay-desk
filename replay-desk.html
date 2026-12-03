@@ -2611,14 +2611,30 @@ document.addEventListener("keydown",e=>{if(!$("modal").hidden)return;if(e.target
 },true);
 
 function openDrawMenu(p,d,cx,cy){const ds=dsOf(p);select(d,ds.id);const it=(a,tt,sm)=>'<button class="mi" data-dm="'+a+'"><b>'+tt+"</b>"+(sm?"<small>"+sm+"</small>":"")+"</button>";
-  const html=it("set","Settings…","Double-click")+it("vis","Visibility on timeframes…")+it("copy","Copy","Ctrl+C")+it("clone","Clone")+templateItems(d)+it("tmpl","Save style as template…")+it("lock",d.locked?"Unlock":"Lock")+it("front","Bring to front")+it("back","Send to back")+'<hr class="mihr">'+it("del","Remove","Delete");
+  const html=it("set","Settings…","Double-click")+it("vis","Visibility on timeframes…")+it("copy","Copy","Ctrl+C")+it("clone","Clone")+templateItems(d)+it("tmpl","Save style as template…")+it("lock",d.locked?"Unlock":"Lock")+(d.type==="long"||d.type==="short"?it("ledger","Send to Edge Ledger","Opens a filled-in trade there"):"")+it("front","Bring to front")+it("back","Send to back")+'<hr class="mihr">'+it("del","Remove","Delete");
   const el=openPop(ptAnchor(cx,cy),"campop cmenu",html);if(!el)return;el.setAttribute("aria-label","Drawing menu");
   el.addEventListener("click",e=>{const tb=e.target.closest("[data-tpl]");if(tb){closePop();const t=((G.drawTemplates||{})[d.type]||[])[+tb.dataset.tpl];if(t){Object.assign(d,t.s);markDirty();save()}return}const b=e.target.closest("[data-dm]");if(!b)return;const a=b.dataset.dm;closePop();const l=G.drawings[ds.id]||[],i=l.indexOf(d);
     if(a==="set")drawSettings(d,p);else if(a==="vis")visPop(ptAnchor(cx,cy),d,p);else if(a==="copy")copySel();else if(a==="clone")cloneSelected();
-    else if(a==="tmpl")saveTemplate(d);
+    else if(a==="tmpl")saveTemplate(d);else if(a==="ledger")sendToLedger(p,d);
     else if(a==="lock"){d.locked=!d.locked;save();positionFloat(p)}
     else if(a==="front"&&i>=0){l.splice(i,1);l.push(d);markDirty();save()}else if(a==="back"&&i>=0){l.splice(i,1);l.unshift(d);markDirty();save()}
     else if(a==="del")deleteSelected()})}
+// ---- Send a long/short position to Edge Ledger (shared browser storage between the two local apps; clipboard as backup)
+const LEDGER_INBOX="replaydesk.toLedger",LEDGER_SYM={US100:"NAS100",NAS100:"NAS100",USTEC:"NAS100",USATECHIDXUSD:"NAS100",US500:"SPX500",SPX500:"SPX500",USA500IDXUSD:"SPX500",US30:"US30",USA30IDXUSD:"US30",DE40:"GER40",GER40:"GER40",UK100:"UK100",J225:"JPN225",GOLD:"XAUUSD",XAUUSD:"XAUUSD"};
+function ledgerTrade(p,d){const ds=dsOf(p),s=d.type==="long"?1:-1,e=d.p1.p,st=d.sl,tp=d.tp,dec=ds.dec,f=x=>(+x).toFixed(dec),t0=d.p1.t;
+  const iso=new Date(t0*1000).toISOString(),nyH=((t0+tzOff(t0,"America/New_York"))%86400+86400)%86400/3600;
+  const sess=nyH>=2&&nyH<8?"London":nyH>=8&&nyH<17?"New York":"Asia",sym=String(ds.symbol||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const r={replayDesk:1,date:iso.slice(0,10),time:iso.slice(11,16),instrument:LEDGER_SYM[sym]||sym,dir:s>0?"Long":"Short",session:sess,entry:f(e),stop:f(st),target:f(tp),origStop:f(st),rr:Math.abs(tp-e)/Math.max(1e-9,Math.abs(e-st))};
+  // Result from the base data after the entry candle: stop first if both are hit in the same bar.
+  const b=ds.bars||[],end=liveOn?Infinity:viewT();let i=lastLE(b,t0,"t");if(i<0)i=0;
+  for(let k=i+1;k<b.length&&b[k].t<=end;k++){const x=b[k],hs=s>0?x.l<=st:x.h>=st,ht=s>0?x.h>=tp:x.l<=tp;
+    if(hs||ht){r.exit=f(hs?st:tp);r.resultR=hs?-1:+r.rr.toFixed(2);r.hitTarget=!hs;r.exitTime=new Date(x.t*1000).toISOString().slice(0,16).replace("T"," ");break}}
+  r.notes="From Replay Desk ("+(liveOn?"live":"replay")+" chart, "+ds.symbol+" "+cfg(p).tf+"). Planned "+r.rr.toFixed(2)+"R."+(r.exitTime?" "+(r.hitTarget?"Target":"Stop")+" hit "+r.exitTime+" UTC.":" Not closed yet on the chart.");
+  return r}
+function sendToLedger(p,d){const r=ledgerTrade(p,d);let ok=false;
+  try{const q=JSON.parse(localStorage.getItem(LEDGER_INBOX)||"[]");q.push(r);localStorage.setItem(LEDGER_INBOX,JSON.stringify(q.slice(-20)));ok=true}catch(e){}
+  const txt=JSON.stringify(r);try{navigator.clipboard&&navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
+  toast(r.dir+" "+r.instrument+" "+r.date+" "+r.time+" UTC · "+r.rr.toFixed(2)+"R"+(r.resultR!=null?" · result "+(r.resultR>0?"+":"")+r.resultR+"R":"")+(ok?". Switch to Edge Ledger to finish it (also copied, so Ctrl+V there works too).":". Copied. Press Ctrl+V in Edge Ledger."))}
 function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
 function saveTemplate(d){if(typeof saveTemplateUI==="function")return saveTemplateUI(d);toast("Templates are coming in the next update.")}
 
