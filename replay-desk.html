@@ -3796,8 +3796,8 @@ async function liveLoad(epic){if(LV.loading[epic])return LV.loading[epic];
     for(let k=0;k<LIVE_MIN_PAGES&&empty<4;k++){const from=to-999*60,b=await capPrices(epic,"MINUTE",from,to);if(b.length){min=b.concat(min);empty=0}else empty++;to=from-60}
     const m0=min.length?min[0].t:now,h0=hour.length?hour[0].t:m0;
     let bars=day.filter(b=>b.t<Math.min(h0,m0)-86400).concat(hour.filter(b=>b.t<m0));
-    // deeper 1-minute history from your imported Dukascopy CSV, if any
-    const csv=liveCsvFor(epic);if(csv){const cb=csv.bars,end=lastLE(csv.times,m0-1);if(end>0){const part=cb.slice(Math.max(0,end-LIVE_CSV_MAX+1),end+1);bars=bars.filter(b=>b.t<part[0].t).concat(part)}}
+    // imported CSVs stay in Replay only (Beki, Dec 4): live charts use Capital.com data alone, so weekly/daily candles match TradingView. G.liveCsv=true brings the old merge back.
+    const csv=G.liveCsv?liveCsvFor(epic):null;if(csv){const cb=csv.bars,end=lastLE(csv.times,m0-1);if(end>0){const part=cb.slice(Math.max(0,end-LIVE_CSV_MAX+1),end+1);const pe=part[part.length-1].t;bars=bars.filter(b=>b.t<part[0].t).concat(part,bars.filter(b=>b.t>pe+3600))}}
     bars=bars.concat(min);const out=[];for(const b of bars)if(!out.length||b.t>out[out.length-1].t)out.push(b);
     const ds=DS[id];setBars(ds,out);ds.baseSec=60;Object.assign(ds,instMeta(ds.symbol,out.length?out[out.length-1].c:1));ds.tick=Math.pow(10,-ds.dec);
     if(out.length){const last=out[out.length-1].c;ds.dec=Math.max(ds.dec,(String(last).split(".")[1]||"").length);ds.tick=Math.pow(10,-ds.dec)}
