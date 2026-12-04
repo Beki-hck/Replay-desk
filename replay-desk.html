@@ -130,7 +130,7 @@ header.top{display:flex;align-items:center;gap:8px;padding:7px 10px;background:v
 .ctpop button:focus-visible{outline:2px solid var(--accent)}
 .rangeSeg button{font-family:var(--font-num)}
 @media (max-width:1440px){#indBtn,#replayBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}}
-@media (max-width:1500px){.hchart .qtf{display:none}}
+@media (max-width:1700px){.hchart .qtf{display:none}}
 .selbanner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:12.5px;box-shadow:var(--shadow)}
 .selbanner .btn{border-color:rgba(0,0,0,.25);color:inherit}
 
@@ -245,7 +245,7 @@ kbd{font-family:var(--font-num);font-size:11.5px;padding:0 4px;border-radius:4px
 .minitrade{display:none;gap:4px}
 .fwin.min .minitrade{display:flex}
 
-@media (max-width:1400px){.brand .bname{display:none}}
+@media (max-width:1100px){.brand svg.bname{display:none}}
 @media (max-width:1180px){#indBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#replayBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#dataBtn{max-width:120px;overflow:hidden;text-overflow:ellipsis}}
 body.dash #layoutSeg,body.dash #hdrChart,body.dash #fsBtn,body.dash #undoBtn,body.dash #redoBtn,body.dash #indBtn,body.dash #replayBtn,body.dash .transport,body.dash #syncTop,body.dash #clock,body.dash #snapBtn,body.dash header .vsep,body.dash footer.status{display:none}
 #settingsPanel{display:flex;flex-direction:column;gap:12px}
@@ -327,7 +327,7 @@ footer select{height:24px;font-size:12px;padding:0 4px}
   header.top,footer.status{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-@media (max-width:1180px){#rtBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#undoBtn,#redoBtn,#undoBtn+#redoBtn+.vsep{display:none}#layoutSeg [data-l="2h"]:not([aria-pressed="true"]),#layoutSeg [data-l="3"]:not([aria-pressed="true"]){display:none}}
+header .btn,header .icon{flex-shrink:0}@media (max-width:1040px){#syncTop .slbl{display:none}#syncTop{padding:0 8px}#viewSeg button{padding-left:6px;padding-right:6px;font-size:12px}#sessSel{max-width:88px}header{gap:5px!important;padding-right:8px!important}.hchart .symbtn{min-width:0;max-width:80px;overflow:hidden}#hdrChart .vsep,header > .vsep{display:none}#fsBtn{display:none}#dataBtn{max-width:84px}}@media (max-width:1180px){#rtBtn{font-size:0;gap:0;width:32px;padding:0;justify-content:center}#undoBtn,#redoBtn,#undoBtn+#redoBtn+.vsep{display:none}#layoutSeg [data-l="2h"]:not([aria-pressed="true"]),#layoutSeg [data-l="3"]:not([aria-pressed="true"]){display:none}}
 
 /* round 4 */
 .pop{position:fixed;z-index:95;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:10px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 12px)}
@@ -425,7 +425,7 @@ body.live #icons [data-p=trade],body.live #icons [data-p=positions],body.live #i
 #liveBtn{display:inline-flex;align-items:center;gap:6px}
 .wlist{display:flex;flex-direction:column;font-size:13px}.whead,.wrow{display:grid;grid-template-columns:1fr 90px 70px 24px;align-items:center;gap:4px;padding:4px 6px;border-radius:6px}
 .whead{color:var(--muted);font-size:12px}.wrow:hover,.wrow.cur{background:var(--hover)}.wgo{all:unset;cursor:pointer;font-weight:700}.wrow .num{text-align:right;font-family:var(--font-num)}.wx{all:unset;cursor:pointer;color:var(--muted);text-align:center}.wx:hover{color:var(--fg)}
-.indlist .mrow{display:flex;align-items:center;gap:4px}.indlist .mrow > button[data-k]{flex:1}
+.indlist .mrow{display:flex;align-items:center;gap:4px}.indlist .mrow > button[data-k]{flex:1}.indlist .mrow{position:relative}.indlist .mrow>[data-ihide]{position:absolute;top:4px;right:4px;opacity:0;transition:opacity .12s}.indlist .mrow:hover>[data-ihide],.indlist .mrow>[data-ihide]:focus-visible{opacity:1}@media (hover:none){.indlist .mrow>[data-ihide]{opacity:.6}}
 
 /* ---- chart settings window ---- */
 .dialog.csdlg{width:min(760px,100%);height:min(620px,90vh);padding:0;gap:0;overflow:hidden}
@@ -827,15 +827,23 @@ function buildPanes(){
   panes.forEach(p=>{applyTheme(p);rebuildIndicators(p);fullRender(p)});
   renderLegends();sessSegUI();applySplit();bindSplit();
 }
+// Time axis marks follow the chosen time zone (like TradingView): a new day starts at local midnight, hour marks at local 06:00, 12:00…
+let _LH=null;function localHorz(){if(_LH)return _LH;const Base=LC.defaultHorzScaleBehavior();
+  const W=[[43200,33],[21600,32],[10800,31],[3600,30],[1800,22],[300,21],[60,20],[1,10]];
+  const wt=(c,p)=>{const a=new Date(c*1000),b=new Date(p*1000);if(a.getUTCFullYear()!==b.getUTCFullYear())return 70;if(a.getUTCMonth()!==b.getUTCMonth())return 60;if(a.getUTCDate()!==b.getUTCDate())return 50;for(const[d,w]of W)if(Math.floor(p/d)!==Math.floor(c/d))return w;return 0};
+  _LH=class extends Base{fillWeightsForPoints(pts,start){start=start||0;if(!pts.length)return;let hr=-1,off=0;const loc=t=>{const h=Math.floor(t/3600);if(h!==hr){hr=h;off=tzOff(t,G.tz)}return t+off};
+    let prev=start>0?loc(pts[start-1].originalTime):null,first=null,tot=0;
+    for(let i=start;i<pts.length;i++){const L=loc(pts[i].originalTime);if(prev!==null){pts[i].timeWeight=wt(L,prev);tot+=L-prev}else first=L;prev=L}
+    if(start===0&&pts.length>1){const avg=Math.ceil(tot/(pts.length-1));pts[0].timeWeight=wt(first,first-avg)}}};return _LH}
 function tickFmt(t,type){if(typeof t!=="number")return"";const d=lt(t);if(type===0)return String(d.getUTCFullYear());if(type===1)return MONN[d.getUTCMonth()]+" '"+String(d.getUTCFullYear()).slice(2);if(type===2)return d.getUTCDate()+" "+MONN[d.getUTCMonth()];return hhmm(d)}
 function createPane(i){
   const el=document.createElement("div");el.className="pane";
   el.innerHTML='<div class="legend"></div><div class="chart"></div>';
   $("panes").appendChild(el);
   const chartEl=el.querySelector(".chart");
-  const chart=LC.createChart(chartEl,{autoSize:true,layout:{fontFamily:FN,fontSize:11,attributionLogo:false,panes:{separatorColor:"rgba(128,128,128,.25)"}},
+  const chart=LC.createChartEx(chartEl,new (localHorz())(),{autoSize:true,layout:{fontFamily:FN,fontSize:11,attributionLogo:false,panes:{separatorColor:"rgba(128,128,128,.25)"}},
     localization:{timeFormatter:t=>typeof t==="number"?fmtT(t,true):""},
-    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:12,barSpacing:8,tickMarkFormatter:tickFmt},crosshair:{mode:0},rightPriceScale:{scaleMargins:{top:.1,bottom:.08}}});
+    timeScale:{timeVisible:true,secondsVisible:false,tickMarkMaxCharacterLength:6,rightOffset:12,barSpacing:8,tickMarkFormatter:tickFmt},crosshair:{mode:0},rightPriceScale:{scaleMargins:{top:.1,bottom:.08}}});
   const candle=chart.addSeries(LC.CandlestickSeries,{borderVisible:false,priceLineVisible:true});
   const markers=LC.createSeriesMarkers(candle,[]);
   const ov=document.createElement("canvas");ov.className="ov";chartEl.appendChild(ov);
@@ -1912,7 +1920,8 @@ function favUI(){
     fb.innerHTML='<span class="grip" title="Drag to move" aria-hidden="true"><svg width="8" height="16" viewBox="0 0 8 16" fill="currentColor"><circle cx="2" cy="3" r="1.2"/><circle cx="6" cy="3" r="1.2"/><circle cx="2" cy="8" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="2" cy="13" r="1.2"/><circle cx="6" cy="13" r="1.2"/></svg></span>'+G.favs.filter(id=>TOOLDEF[id]).map(id=>'<button class="tb" data-t="'+id+'" aria-pressed="'+(tool===id)+'" aria-label="'+TOOLDEF[id].n+'" title="'+TOOLDEF[id].n+'">'+ico(id,18)+"</button>").join("")}
   placeFav();
 }
-function placeFav(){const fb=$("favbar");if(fb.hidden)return;const pr=$("panes").getBoundingClientRect(),pos=G.favPos||{x:pr.right-fb.offsetWidth-80,y:pr.bottom-fb.offsetHeight-40};fb.style.left=clamp(pos.x,4,window.innerWidth-fb.offsetWidth-4)+"px";fb.style.top=clamp(pos.y,4,window.innerHeight-fb.offsetHeight-4)+"px"}
+function placeFav(){const fb=$("favbar");if(fb.hidden)return;const pr=$("panes").getBoundingClientRect(),pos=G.favPos||{x:pr.right-fb.offsetWidth-80,y:pr.bottom-fb.offsetHeight-40};fb.style.left=clamp(pos.x,4,window.innerWidth-fb.offsetWidth-4)+"px";fb.style.top=clamp(pos.y,4,window.innerHeight-fb.offsetHeight-4)+"px";
+  if(!G.favPos){const rb=$("rbar");if(rb&&rb.offsetParent){const a=rb.getBoundingClientRect(),b=fb.getBoundingClientRect();if(b.left<a.right+6&&b.right>a.left-6&&b.top<a.bottom&&b.bottom>a.top)fb.style.top=Math.max(4,a.top-fb.offsetHeight-8)+"px"}}}
 
 // ================= popovers + color picker =================
 function mixHex(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=p(a),B=p(b);return"#"+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,"0")).join("")}
@@ -3174,7 +3183,7 @@ function bindControls(){
   $("scrub").onclick=e=>{const r=$("scrub").getBoundingClientRect(),[a,b]=range(),T=a+clamp((e.clientX-r.left)/r.width,0,1)*(b-a),ds=activeDs(),i=Math.max(0,lastLE(ds.times,T));goTo(ds.times[i],true)};
   $("jumpBtn").onclick=()=>{const v=$("jumpDate").value;if(!v)return;const t0=Date.parse(v+"T00:00:00Z")/1000,t=t0-tzOff(t0,G.tz),ds=activeDs();let i=ds.times.findIndex(x=>x>=t);if(i<0)i=ds.times.length-1;if(t>S().T&&openTrades().length)toast("Open trades were checked against the skipped candles.");goTo(ds.times[i],true)};
   $("tzSel").innerHTML=TZS.map(([v,n])=>'<option value="'+v+'"'+(v===G.tz?" selected":"")+">"+n+"</option>").join("");
-  $("tzSel").onchange=e=>{G.tz=e.target.value;aggCache.clear();calMonth=null;panes.forEach(p=>{rebuildIndicators(p);fullRender(p);p.chart.timeScale().scrollToRealTime()});refreshAll();save()};
+  $("tzSel").onchange=e=>{G.tz=e.target.value;aggCache.clear();calMonth=null;while(panes.length){const p=panes.pop();p.chart.remove();p.el.remove()}buildPanes();panes.forEach(p=>p.chart.timeScale().scrollToRealTime());refreshAll();save()};
   $("sessSeg").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;const p=activePane();cfg(p).sess=b.dataset.s;sessSegUI();rebuildIndicators(p);fullRender(p);renderLegends();p.chart.timeScale().scrollToRealTime();save();toast(b.dataset.s==="RTH"?"This chart now shows regular hours only ("+G.rth.from+"–"+G.rth.to+" New York).":"This chart now shows all hours.")};
   $("dockClose").onclick=()=>{G.dock.open=false;applyDock();save()};
   $("redockBtn").onclick=()=>setTicketFloat(false);$("dockBtn").onclick=()=>{setTicketFloat(false);openPanel("trade")};
