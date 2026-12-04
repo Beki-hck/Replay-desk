@@ -3799,11 +3799,8 @@ const LIVE_MIN_PAGES=10,LIVE_CSV_MAX=300000;
 async function liveLoad(epic){if(LV.loading[epic])return LV.loading[epic];
   const job=(async()=>{const id=liveReg(epic),now=Math.floor(Date.now()/1000);
     // 1) show the saved copy from last time straight away, then only fetch what's new
-    const cache=await idbGet("live:"+epic,4000);
-    if(cache&&cache.a&&cache.a.length>=5&&now-cache.a[cache.a.length-5]<6*86400&&!(DS[id].bars&&DS[id].bars.length)){
-      const cb=unpackBars(cache.a),ds=DS[id];setBars(ds,cb);ds.baseSec=60;Object.assign(ds,instMeta(ds.symbol,cb[cb.length-1].c));ds.tick=Math.pow(10,-ds.dec);
-      const last=cb[cb.length-1].c;ds.dec=Math.max(ds.dec,(String(last).split(".")[1]||"").length);ds.tick=Math.pow(10,-ds.dec);
-      liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id){applyTheme(p);rebuildIndicators(p);fullRender(p);p.chart.timeScale().scrollToRealTime()}});renderLegends();
+    await liveShowCache(epic);
+    if(DS[id]._cacheT){const ds=DS[id],cb=ds.bars;delete ds._cacheT;
       const from=cb[cb.length-1].t-120*60,pages=[];for(let to=now;to>from;to-=999*60)pages.push(capPrices(epic,"MINUTE",Math.max(from,to-999*60),to).catch(()=>[]));
       const fresh=(await Promise.all(pages)).reverse().flat();
       if(fresh.length){const f0=fresh[0].t,keep=cb.filter(b=>b.t<f0),out=[];for(const b of keep.concat(fresh))if(!out.length||b.t>out[out.length-1].t)out.push(b);setBars(ds,out)}
@@ -3858,6 +3855,11 @@ async function liveBackfill(epic){const ds=DS[liveId(epic)];if(!ds||!ds.bars||!d
 function livePing(){clearInterval(LV.pingT);LV.pingT=setInterval(()=>{if(!LV.st.on)return;wsSend("ping");capGet("/ping").catch(()=>{})},5*60000);
   clearInterval(LV.healT);LV.healT=setInterval(()=>{if(LV.st.on&&liveOn)liveHealAll()},2*60000)}
 // The stream can miss or garble a candle in a fast move (news like NFP). Every 2 minutes, and after a reconnect, re-load the last 45 minutes from Capital and replace finished candles.
+async function liveShowCache(epic){const id=liveReg(epic),ds=DS[id];if(ds.bars&&ds.bars.length)return;const now=Math.floor(Date.now()/1000);
+  const cache=await idbGet("live:"+epic,4000);if(!(cache&&cache.a&&cache.a.length>=5&&now-cache.a[cache.a.length-5]<6*86400)||(ds.bars&&ds.bars.length))return;
+  const cb=unpackBars(cache.a);setBars(ds,cb);ds.baseSec=60;Object.assign(ds,instMeta(ds.symbol,cb[cb.length-1].c));
+  const last=cb[cb.length-1].c;ds.dec=Math.max(ds.dec,(String(last).split(".")[1]||"").length);ds.tick=Math.pow(10,-ds.dec);ds._cacheT=cb[cb.length-1].t;
+  liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id){applyTheme(p);rebuildIndicators(p);fullRender(p);p.chart.timeScale().scrollToRealTime()}});renderLegends()}
 // keep a copy of each live market's candles in this browser so the next refresh shows the chart instantly
 function liveCache(epic){const ds=DS[liveId(epic)];if(!ds||!ds.bars||ds.bars.length<10)return;try{idbSet("live:"+epic,{a:packBars(ds.bars.slice(-60000)),at:Date.now()})}catch(e){}}
 async function liveHealAll(){const eps=[...new Set(panes.map(p=>cfg(p).ds).filter(id=>DS[id]&&DS[id].source==="live").map(id=>DS[id].epic||id.replace(/^LIVE:/,"")))];for(const ep of eps){try{await liveHeal(ep)}catch(e){}}(LV.st.epics||[]).forEach(liveCache)}
@@ -3868,6 +3870,7 @@ async function liveHeal(epic){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||
     else if(i>=0&&i<bars.length-1){bars.splice(i+1,0,{t:f.t,o:f.o,h:f.h,l:f.l,c:f.c});ds.times.splice(i+1,0,f.t);changed=true}}
   if(changed){liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id)fullRender(p)})}return changed}
 async function liveConnect(){liveStatus("wait","Connecting…");
+  Promise.all((LV.st.epics||[]).map(e=>liveShowCache(e).catch(()=>{})));
   try{await capLogin()}catch(e){liveStatus("err",e.message);return false}
   liveStatus("wait","Loading price history…");liveStream();livePing();
   const shown=new Set(panes.map(p=>cfg(p).ds)),eps=[...LV.st.epics].sort((a,b)=>shown.has(liveId(b))-shown.has(liveId(a)));
