@@ -949,13 +949,16 @@ function computeView(p){
   for(let i=a.s;i<=idx;i++){if(!A.incl[i])continue;const x=ds.bars[i];if(x.h>h)h=x.h;if(x.l<l)l=x.l;cl=x.c}
   return{idx,b,A,partial:{time:a.time,open:a.open,high:h,low:l,close:cl}};
 }
+// TTFM Levels needs about 9 days of candles on small timeframes so weekly levels (NWOG, PWH/PWL) can be found
+function ttWin(p,A,b){let has=false;try{has=cfg(p).ind.some(i=>PINE[i.type])}catch(e){}if(!has||!A.agg[b])return WINDOW;
+  const t0=A.agg[b].time-9*86400;let lo=0,hi=b;while(lo<hi){const m=(lo+hi)>>1;if(A.agg[m].time<t0)lo=m+1;else hi=m}return clamp(b-lo,WINDOW,16000)}
 function fullRender(p,keep){
   const v=computeView(p),A=v.A,ts=p.chart.timeScale(),oldStart=p.start,rg=keep&&p.view.length?ts.getVisibleLogicalRange():null;
   p.idx=v.idx;p.b=v.b;p.A=A;
   if(v.b<0){p.view=[];p.start=0;p.candle.setData([]);if(p.alt)p.alt.setData([]);p.series.forEach(s=>s.api.setData([]));setMarkers(p);p.dirty=true;return}
   let start;
   if(selectMode){const ds=dsOf(p),ti=lastLE(ds.times,S().T),bT=Math.max(0,ti<0?0:A.bucketOf[ti]);start=Math.max(0,bT-30000);p.view=A.agg.slice(start,Math.min(A.agg.length,bT+12000)).map(toBar)}
-  else{start=Math.max(0,v.b-WINDOW-(p.extra||0));p.view=A.agg.slice(start,v.b).map(toBar);p.view.push(v.partial)}
+  else{start=Math.max(0,v.b-ttWin(p,A,v.b)-(p.extra||0));p.view=A.agg.slice(start,v.b).map(toBar);p.view.push(v.partial)}
   p.start=start;
   feed(p,true);indRender(p,true);setMarkers(p);
   if(rg){const d=oldStart-start;try{ts.setVisibleLogicalRange({from:rg.from+d,to:rg.to+d})}catch(e){}}
