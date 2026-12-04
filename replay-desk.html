@@ -983,7 +983,7 @@ function indVals(p,i){const lg=p.el.querySelector(".legend");if(!lg)return;const
     el.innerHTML=ss.map(s=>{let v=null;try{const d=s.api.dataByIndex(i);v=d&&d.value}catch(e){}if(v==null||!isFinite(v))return"";
       const def=IND[s.ind.type],dd=def.levels?2:def.pane&&Math.abs(v)>=1000?0:def.pane?Math.max(2,dec):dec;
       const col=s.color||(v>=0?css("--up"):css("--down"));return'<span style="color:'+col+'">'+v.toFixed(dd)+"</span>"}).join(" ")})}
-function onCrosshair(p,param){p._cy=param&&param.point?param.point.y:null;
+function onCrosshair(p,param){p._cy=param&&param.point?param.point.y:null;{const fx=param&&param.point&&param.time==null&&param.logical!=null&&param.logical>p.view.length-1?param.point.x:null;if(fx!==p._futX){p._futX=fx;p.dirty=true}}
   const bar=param&&param.time!=null?param.seriesData.get(p.candle):null;showOHLC(p,bar||p.view[p.view.length-1]);
   if(syncing||!G.sync||hoverPane!==p.i)return;
   if(!param.point||param.time==null){panes.forEach(q=>{if(q!==p)q.chart.clearCrosshairPosition()});return}
@@ -1186,10 +1186,23 @@ function loop(){
   });
   requestAnimationFrame(loop);
 }
-// TradingView-style: a selected or hovered vertical line shows its exact time on the time axis
+// TradingView-style: every vertical line shows its exact time on the time axis
+// TradingView-style: the time axis keeps going into the empty space right of the last candle, so you can see (and draw at) times that haven't happened yet
+function drawFutureAxis(p,g,pw,ph){const v=p.view,n=v.length;if(!n)return;const ah=p.ov.clientHeight-ph;if(ah<12)return;
+  const lastX=lgToX(p,n-1);if(lastX==null||lastX>pw-20)return;const sec=tfSec(p),lastT=v[n-1].time,bs=p.chart.timeScale().options().barSpacing;
+  const STEPS=[60,300,900,1800,3600,7200,10800,21600,43200,86400,172800,604800];const step=STEPS.find(x=>x>=sec&&x/sec*bs>=72)||604800;
+  const xAt=t=>lgToX(p,n-1+(t-lastT)/sec);const opt=p.chart.options();g.save();g.font=(opt.layout.fontSize||11)+"px "+FN;g.textAlign="center";g.textBaseline="middle";
+  g.fillStyle=opt.layout.textColor;
+  const y=ph+Math.min(ah,28)/2+1;let t=lastT+sec;const off0=tzOff(t,G.tz);t=Math.ceil((t+off0)/step)*step-off0;
+  for(let k=0;k<400;k++,t+=step){const off=tzOff(t,G.tz),tt=t-((t+off)%step+step)%step;const x=xAt(tt);if(x==null||x>pw-10)break;if(x<lastX+40)continue;
+    const d=lt(tt),mid=d.getUTCHours()===0&&d.getUTCMinutes()===0,lab=mid?(d.getUTCDate()===1?MONN[d.getUTCMonth()]:String(d.getUTCDate())):hhmm(d);if(x+g.measureText(lab).width/2>pw-2)break;g.fillText(lab,x,y)}
+  if(p._futX!=null){const lg=Math.round(xToLg(p,p._futX)),tc=lastT+(lg-(n-1))*sec,x=lgToX(p,lg);if(x!=null&&x<=pw){const txt=fmtT(tc,true),w=g.measureText(txt).width+14,h=Math.min(22,ah-2),x0=clamp(x-w/2,0,pw-w);
+    g.fillStyle=css("--crossLbl")||"#131722";g.fillRect(x0,ph+1,w,h);g.fillStyle="#fff";g.fillText(txt,x0+w/2,ph+1+h/2)}}
+  g.restore()}
+function lumOf(c){const m=String(c).match(/^#([0-9a-f]{6})/i);let r,g,b;if(m){const n=parseInt(m[1],16);r=n>>16;g=n>>8&255;b=n&255}else{const q=String(c).match(/(\d+)\D+(\d+)\D+(\d+)/);if(!q)return 0;r=+q[1];g=+q[2];b=+q[3]}return(.299*r+.587*g+.114*b)/255}
 function drawVlineTags(p,g,pw,ph,ds){if(G.hideDraw)return;const ah=p.ov.clientHeight-ph;if(ah<12)return;
-  (G.drawings[ds.id]||[]).forEach(d=>{if(d.type!=="vline"||!((selected&&selected.id===d.id)||p.hoverId===d.id))return;const x=xOf(p,d.p1.t);if(x==null||x<0||x>pw)return;
-    const txt=fmtT(d.p1.t,true);g.save();g.font="11px "+FN;const w=g.measureText(txt).width+12,h=Math.min(20,ah-2),x0=clamp(x-w/2,0,pw-w);g.fillStyle=d.color||css("--info");g.fillRect(x0,ph+1,w,h);g.fillStyle="#fff";g.textBaseline="middle";g.fillText(txt,x0+6,ph+1+h/2);g.restore()})}
+  (G.drawings[ds.id]||[]).forEach(d=>{if(d.type!=="vline"||d.tlab===false||!visOK(d,tfSec(p)))return;const x=xOf(p,d.p1.t);if(x==null||x<0||x>pw)return;
+    const txt=fmtT(d.p1.t,true);g.save();g.font="11px "+FN;const w=g.measureText(txt).width+12,h=Math.min(20,ah-2),x0=clamp(x-w/2,0,pw-w);const bg=d.color||css("--info");g.fillStyle=bg;g.fillRect(x0,ph+1,w,h);g.fillStyle=lumOf(bg)>.6?"#111":"#fff";g.textBaseline="middle";g.fillText(txt,x0+6,ph+1+h/2);g.restore()})}
 function drawOverlay(p,ps){
   const dpr=window.devicePixelRatio||1,W=p.chartEl.clientWidth,Hh=p.chartEl.clientHeight;
   if(p.ov.width!==Math.round(W*dpr)||p.ov.height!==Math.round(Hh*dpr)){p.ov.width=Math.round(W*dpr);p.ov.height=Math.round(Hh*dpr);p.ov.style.width=W+"px";p.ov.style.height=Hh+"px"}
@@ -1213,7 +1226,7 @@ function drawOverlay(p,ps){
   }
   drawMultiMarks(p,g);if(p._box){const a=p._box.a,b=p._box.b;g.fillStyle=hexA(css("--accent"),.08);g.strokeStyle=css("--accent");g.lineWidth=1;g.setLineDash([4,3]);g.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.strokeRect(Math.min(a.x,b.x)+.5,Math.min(a.y,b.y)+.5,Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.setLineDash([])}
   g.restore();
-  drawAxisTags(p,g,pw,ph,W);try{drawCountdown(p,g,pw,ph,W)}catch(e){}try{drawVlineTags(p,g,pw,ph,ds)}catch(e){}updOTB(p);
+  drawAxisTags(p,g,pw,ph,W);try{drawCountdown(p,g,pw,ph,W)}catch(e){}try{drawFutureAxis(p,g,pw,ph)}catch(e){}try{drawVlineTags(p,g,pw,ph,ds)}catch(e){}updOTB(p);
   positionFloat(p);
 }
 function lineAt(g,x0,y,x1,color,w,dash){g.strokeStyle=color;g.lineWidth=w||1;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,Math.round(y)+.5);g.lineTo(x1,Math.round(y)+.5);g.stroke();g.setLineDash([])}
@@ -1925,7 +1938,7 @@ function favUI(){
   placeFav();
 }
 function placeFav(){const fb=$("favbar");if(fb.hidden)return;const pr=$("panes").getBoundingClientRect(),pos=G.favPos||{x:pr.right-fb.offsetWidth-80,y:pr.bottom-fb.offsetHeight-40};fb.style.left=clamp(pos.x,4,window.innerWidth-fb.offsetWidth-4)+"px";fb.style.top=clamp(pos.y,4,window.innerHeight-fb.offsetHeight-4)+"px";
-  if(!G.favPos){const rb=$("rbar");if(rb&&rb.offsetParent){const a=rb.getBoundingClientRect(),b=fb.getBoundingClientRect();if(b.left<a.right+6&&b.right>a.left-6&&b.top<a.bottom&&b.bottom>a.top)fb.style.top=Math.max(4,a.top-fb.offsetHeight-8)+"px"}}}
+  if(!G.favPos){const rb=$("rbar");if(rb&&rb.offsetParent){const a=rb.getBoundingClientRect(),b=fb.getBoundingClientRect();if(b.left<a.right+6&&b.right>a.left-6&&b.top<a.bottom&&b.bottom>a.top){fb.style.top=Math.max(4,a.top-fb.offsetHeight-8)+"px";const b2=fb.getBoundingClientRect();document.querySelectorAll(".pane .cnav").forEach(c=>{const r=c.getBoundingClientRect();if(r.width&&b2.left<r.right+6&&b2.right>r.left-6&&b2.top<r.bottom+6&&b2.bottom>r.top-6)fb.style.top=Math.max(4,r.top-fb.offsetHeight-8)+"px"})}}}}
 
 // ================= popovers + color picker =================
 function mixHex(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=p(a),B=p(b);return"#"+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,"0")).join("")}
