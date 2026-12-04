@@ -1,23 +1,23 @@
 <title>Nocta</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141925'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23E8A317'/%3E%3Ccircle cx='37.5' cy='29.5' r='14.5' fill='%23141925'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 <style>
 /* Layout: one-screen trading desk — top bar (session, layout, replay) | tool rail | chart grid | dock panel | dock icons | status bar. Dark-first, amber accent. */
 :root{
-  --bg:#0a0d13; --panel:#11161f; --raise:#171e2a; --hover:#1f2836; --line:#222b3a; --fg:#e8edf4; --muted:#93a0b4; --faint:#66738a;
-  --accent:#ffb547; --on-accent:#1a1204; --up:#22c3a6; --down:#ff6b81; --info:#6ea8ff;
-  --upTint:rgba(34,195,166,.14); --downTint:rgba(255,107,129,.13); --shadow:0 12px 34px rgba(0,0,0,.5);
-  --font-ui:"Manrope",system-ui,sans-serif; --font-num:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --bg:#0b0e14; --panel:#0f131b; --raise:#141a24; --hover:#19202c; --line:#1b2230; --fg:#e6e9ef; --muted:#8c97aa; --faint:#5f6b80;
+  --accent:#f5a524; --on-accent:#1a1204; --up:#1fb89c; --down:#f0566f; --info:#7aa7ff; --acTint:rgba(245,165,36,.13);
+  --upTint:rgba(31,184,156,.14); --downTint:rgba(240,86,111,.13); --shadow:0 14px 36px rgba(0,0,0,.55);
+  --font-ui:"Manrope",system-ui,sans-serif; --font-num:"Manrope",system-ui,sans-serif;
   --dockW:340px; color-scheme:dark;
 }
 @media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
   --bg:#eef1f6; --panel:#ffffff; --raise:#f4f6fa; --hover:#e9edf4; --line:#dde3ec; --fg:#111827; --muted:#526074; --faint:#6b778a;
-  --accent:#c17a00; --on-accent:#ffffff; --up:#0b8f78; --down:#d93b58; --info:#2563c9;
+  --accent:#c17a00; --on-accent:#ffffff; --acTint:rgba(193,122,0,.12); --up:#0b8f78; --down:#d93b58; --info:#2563c9;
   --upTint:rgba(11,143,120,.12); --downTint:rgba(217,59,88,.11); --shadow:0 12px 34px rgba(30,41,59,.16); color-scheme:light }}
 :root[data-theme="light"]{
   --bg:#eef1f6; --panel:#ffffff; --raise:#f4f6fa; --hover:#e9edf4; --line:#dde3ec; --fg:#111827; --muted:#526074; --faint:#6b778a;
-  --accent:#c17a00; --on-accent:#ffffff; --up:#0b8f78; --down:#d93b58; --info:#2563c9;
+  --accent:#c17a00; --on-accent:#ffffff; --acTint:rgba(193,122,0,.12); --up:#0b8f78; --down:#d93b58; --info:#2563c9;
   --upTint:rgba(11,143,120,.12); --downTint:rgba(217,59,88,.11); --shadow:0 12px 34px rgba(30,41,59,.16); color-scheme:light }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -507,6 +507,50 @@ body.live #ticketSlot::before{content:"Practice trading works in replay mode. Li
 .tvchk{display:inline-flex;align-items:center;gap:7px;cursor:pointer}.tvchk input{width:16px;height:16px;accent-color:var(--fg);margin:0}.tvlbl{color:var(--muted);font-size:12.5px}
 .tvrow select,.tvrow input[type=text],.tvrow input[type=number],.tvrow input[type=time]{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);padding:0 8px;font:inherit;font-size:13px}
 .tvnum{width:72px}.tvtxt{width:150px}.tvsess{display:inline-flex;align-items:center;gap:4px}.tvsess input{width:92px}.tvtip{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:10px;font-weight:700;cursor:help;flex:none}.tvfoot{border-top:1px solid var(--line);padding-top:10px}
+
+/* ===== Look B: Nocta refined (borderless, thin icons, amber only on active/primary) ===== */
+.num,input[type="number"]{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+body{font-feature-settings:"tnum" 1}
+svg[stroke="currentColor"]{stroke-width:1.6}
+.btn{border-color:transparent;border-radius:6px;font-weight:600}
+.btn.sm{border-radius:6px}
+.btn:hover{background:var(--hover)}
+.btn.solid{background:var(--accent);border-color:transparent}.btn.solid:hover{filter:brightness(1.08);background:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--acTint);border-color:transparent;color:var(--accent)}
+.dockBody .btn:not(.solid):not(.ghost):not(.icon),.dialog .btn:not(.solid):not(.ghost):not(.icon),.campop .btn:not(.solid):not(.ghost):not(.icon){background:var(--hover)}
+.dockBody .btn:not(.solid):not(.ghost):not(.icon):hover,.dialog .btn:not(.solid):not(.ghost):not(.icon):hover{background:color-mix(in srgb,var(--hover) 70%,var(--fg) 8%)}
+.btn.danger{color:var(--down)}
+.seg{background:transparent;border-color:transparent;padding:0;gap:1px}
+.seg button{font-weight:600;border-radius:6px}.seg button:hover{background:var(--hover);color:var(--fg)}
+.seg button[aria-pressed="true"]{background:var(--acTint);color:var(--accent)}
+.dockBody .seg,.dialog .seg{background:var(--raise);padding:2px}
+.dockBody .seg button[aria-pressed="true"],.dialog .seg button[aria-pressed="true"]{background:var(--hover);color:var(--fg)}
+.transport{background:transparent;border-color:transparent}
+input[type="date"],input[type="number"],input[type="text"],input[type="time"],input[type="datetime-local"],input:not([type]),select,textarea{background:var(--raise);border:1px solid transparent;border-radius:6px;transition:border-color .12s}
+input:hover,select:hover,textarea:hover{border-color:var(--line)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.symbtn{border-color:transparent;background:transparent;border-radius:6px}.symbtn:hover{background:var(--hover)}
+.rail .tb,.icons button{border-radius:6px}
+.rail .tb[aria-pressed="true"],.icons button[aria-pressed="true"]{background:var(--acTint);color:var(--accent)}
+.dockHead{font-weight:700;font-size:13px;padding:10px 10px 10px 14px}
+.dockBody{padding:4px 0 12px;gap:0}
+.dockBody>section{padding:0}
+#dock .card{background:transparent;border-radius:0;padding:12px 14px;border-bottom:1px solid var(--line);gap:10px}
+#dock .card:last-child{border-bottom:0}
+#dock .card h4{font-size:12px;font-weight:700;color:var(--muted)}
+#dock .card h4 .btn{color:var(--fg)}
+.wlist{margin:0 -8px}.whead,.wrow{border-radius:0;padding:0 14px;height:30px}.whead{height:26px;font-size:11px;font-weight:600}
+.wrow.cur{background:var(--acTint)}.wrow.cur .wgo{color:var(--fg)}.wgo{font-weight:600}
+.wrow .num{font-family:var(--font-num)}
+.olist{margin:0 -8px;gap:0}.orow{border-radius:0;padding:1px 10px}.orow.sel{background:var(--acTint)}
+.orow .oname{font-size:12.5px}
+.frow label,.frow>span:first-child{font-weight:500}
+.toggle{color:var(--fg)}
+.dialog{border:1px solid var(--line)}
+.cstabs button[aria-selected="true"],.cstabs button[aria-pressed="true"]{color:var(--accent)}
+.mi:hover{background:var(--hover)}
+.floatbar{border-radius:8px}
+.pane{border-radius:4px}.pane.active{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}.pane.active:only-child{border-color:var(--line)}
 </style>
 
 <div class="app">
@@ -835,7 +879,7 @@ const viewT=()=>selectMode||liveOn?Infinity:S().T;
 const LAYOUTS=[["1",1,'<rect x="3" y="4" width="18" height="16" rx="2"/>'],["2v",2,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'],["2h",2,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/>'],["3",3,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 4v16M13 12h8"/>'],["4",4,'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>']];
 const COLORS=["#ffb547","#6ea8ff","#c792ea","#22c3a6","#ff6b81","#e8edf4"];
 const DASH=[[],[7,5],[2,4],[14,6]];
-const FN="JetBrains Mono, ui-monospace, monospace";
+const FN="Manrope, system-ui, sans-serif";
 function layoutCount(){return(LAYOUTS.find(l=>l[0]===G.layout)||LAYOUTS[0])[1]}
 function cfg(p){return G.panes[p.i]}
 function dsOf(p){return ensure(cfg(p).ds)||ensure("EURUSD")}
