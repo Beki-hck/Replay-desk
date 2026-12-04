@@ -3829,7 +3829,7 @@ function liveQuote(q){LV.quotes[q.epic]=q;LV.lastTick=Date.now();const bid=+q.bi
 function wsSend(dest,payload){if(LV.ws&&LV.ws.readyState===1)LV.ws.send(JSON.stringify({destination:dest,correlationId:String(Date.now()%1e9),cst:LV.cst,securityToken:LV.xst,payload:payload||{}}))}
 function liveStream(){try{if(LV.ws)LV.ws.close()}catch(e){}
   const ws=new WebSocket(CAP.ws);LV.ws=ws;
-  ws.onopen=()=>{LV.retry=0;const ep=LV.st.epics.slice(0,40);wsSend("OHLCMarketData.subscribe",{epics:ep,resolutions:["MINUTE"],type:"classic"});wsSend("marketData.subscribe",{epics:ep});liveStatus("on")};
+  ws.onopen=()=>{if(LV.retry)setTimeout(()=>{liveHealAll()},1500);LV.retry=0;const ep=LV.st.epics.slice(0,40);wsSend("OHLCMarketData.subscribe",{epics:ep,resolutions:["MINUTE"],type:"classic"});wsSend("marketData.subscribe",{epics:ep});liveStatus("on")};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}const p=m.payload||{};
     if(m.destination==="ohlc.event"){if(p.priceType&&p.priceType!=="bid")return;if(p.resolution&&p.resolution!=="MINUTE")return;liveBar(p.epic,{t:Math.floor(p.t/1000),o:+p.o,h:+p.h,l:+p.l,c:+p.c})}
     else if(m.destination==="quote")liveQuote(p);
@@ -3839,7 +3839,16 @@ function liveStream(){try{if(LV.ws)LV.ws.close()}catch(e){}
 async function liveReconnect(){try{await capLogin();liveStream();for(const e of LV.st.epics)await liveBackfill(e)}catch(err){liveStatus("wait","Reconnecting… ("+err.message+")");setTimeout(()=>{if(LV.st.on)liveReconnect()},Math.min(60000,5000*(++LV.retry)))}}
 async function liveBackfill(epic){const ds=DS[liveId(epic)];if(!ds||!ds.bars||!ds.bars.length)return liveLoad(epic);const t0=ds.bars[ds.bars.length-1].t,now=Math.floor(Date.now()/1000);if(now-t0<90)return;
   const b=await capPrices(epic,"MINUTE",Math.max(t0,now-999*60),now);b.forEach(x=>liveBar(epic,x))}
-function livePing(){clearInterval(LV.pingT);LV.pingT=setInterval(()=>{if(!LV.st.on)return;wsSend("ping");capGet("/ping").catch(()=>{})},5*60000)}
+function livePing(){clearInterval(LV.pingT);LV.pingT=setInterval(()=>{if(!LV.st.on)return;wsSend("ping");capGet("/ping").catch(()=>{})},5*60000);
+  clearInterval(LV.healT);LV.healT=setInterval(()=>{if(LV.st.on&&liveOn)liveHealAll()},2*60000)}
+// The stream can miss or garble a candle in a fast move (news like NFP). Every 2 minutes, and after a reconnect, re-load the last 45 minutes from Capital and replace finished candles.
+async function liveHealAll(){const eps=[...new Set(panes.map(p=>cfg(p).ds).filter(id=>DS[id]&&DS[id].source==="live").map(id=>DS[id].epic||id.replace(/^LIVE:/,"")))];for(const ep of eps){try{await liveHeal(ep)}catch(e){}}}
+async function liveHeal(epic){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||!ds.bars.length||LV.loading[epic])return;const now=Math.floor(Date.now()/1000),fresh=await capPrices(epic,"MINUTE",now-45*60,now);if(!fresh.length)return;
+  const bars=ds.bars,lastT=bars[bars.length-1].t;let changed=false;
+  for(const f of fresh){if(f.t>=lastT)continue;const i=lastLE(ds.times,f.t);
+    if(i>=0&&bars[i].t===f.t){const b=bars[i];if(b.o!==f.o||b.h!==f.h||b.l!==f.l||b.c!==f.c){b.o=f.o;b.h=f.h;b.l=f.l;b.c=f.c;changed=true}}
+    else if(i>=0&&i<bars.length-1){bars.splice(i+1,0,{t:f.t,o:f.o,h:f.h,l:f.l,c:f.c});ds.times.splice(i+1,0,f.t);changed=true}}
+  if(changed){liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id)fullRender(p)})}return changed}
 async function liveConnect(){liveStatus("wait","Connecting…");
   try{await capLogin()}catch(e){liveStatus("err",e.message);return false}
   liveStatus("wait","Loading price history…");liveStream();livePing();
