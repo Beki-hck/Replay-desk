@@ -862,7 +862,7 @@ function XS(){return({solid:0,dotted:1,dashed:3})[G.cstyle.cross]??3}
 function applyTheme(p){
   const c=chartColors(),ln=c.light?"#d5dbe4":css("--line");
   p.el.style.background=c.bg;
-  p.chart.applyOptions({layout:{background:{type:"solid",color:c.bg},textColor:c.text,fontSize:+(G.cstyle.font||11)},grid:{vertLines:{visible:G.colors.grid!==false&&G.colors.vgrid!==false,color:c.grid},horzLines:{visible:G.colors.grid!==false&&G.colors.hgrid!==false,color:c.grid}},rightPriceScale:{borderColor:ln},timeScale:{borderColor:ln},crosshair:{vertLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")},horzLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")}}});
+  p.chart.applyOptions({timeScale:{tickMarkMaxCharacterLength:G.cstyle&&G.cstyle.h12?8:6},layout:{background:{type:"solid",color:c.bg},textColor:c.text,fontSize:+(G.cstyle.font||11)},grid:{vertLines:{visible:G.colors.grid!==false&&G.colors.vgrid!==false,color:c.grid},horzLines:{visible:G.colors.grid!==false&&G.colors.hgrid!==false,color:c.grid}},rightPriceScale:{borderColor:ln},timeScale:{borderColor:ln},crosshair:{vertLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")},horzLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")}}});
   p.candle.applyOptions({upColor:c.up,downColor:c.down,wickUpColor:c.wickUp,wickDownColor:c.wickDown,borderVisible:!!G.colors.border,borderUpColor:c.borderUp,borderDownColor:c.borderDown,priceLineVisible:G.cstyle.priceLine!==false,priceLineColor:css("--accent")});
   const ds=dsOf(p);p.candle.applyOptions({priceFormat:{type:"price",precision:ds.dec,minMove:Math.pow(10,-ds.dec)}});
   const cs=G.cstyle;p.chart.priceScale("right").applyOptions({invertScale:!!cs.invert,scaleMargins:{top:(+cs.mTop||10)/100,bottom:(+cs.mBot||8)/100}});
@@ -1168,6 +1168,11 @@ function tOf(p,x,snap){const v=p.view,n=v.length,sec=tfSec(p);let lg=xToLg(p,x);
 function tToLg(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p),i=lastLE(v,t,"time");if(i<0)return(t-v[0].time)/sec;if(i===n-1)return i+(t-v[i].time)/sec;return i+Math.min(.999,(t-v[i].time)/(v[i+1].time-v[i].time))}
 function lgToT(p,lg){const v=p.view,n=v.length,sec=tfSec(p);if(!n)return null;const i=Math.floor(lg),last=n-1;if(i<0)return Math.round(v[0].time+lg*sec);if(i>=last)return Math.round(v[last].time+(lg-last)*sec);return Math.round(v[i].time+(lg-i)*(v[i+1].time-v[i].time))}
 // move a time by a number of candles (keeps a drawing the same width across weekends and session gaps)
+// TradingView-style nudge: arrow keys move the selected drawing(s) one candle left/right or one price tick up/down
+function nudgeSel(k){const list=(multi.length?multi:[selected]).filter(d=>d&&!d.locked&&!G.lockAll);if(!list.length)return false;
+  const p=panes.find(q=>dsOf(q).id===list[0].ds)||activePane(),ds=dsOf(p),n=k==="arrowright"?1:k==="arrowleft"?-1:0,dp=k==="arrowup"?ds.tick:k==="arrowdown"?-ds.tick:0;
+  const mv=pt=>{if(!pt)return;if(n){const l=tToLg(p,pt.t);pt.t=l==null?pt.t+n*tfSec(p):lgToT(p,Math.round(l)+n)}if(dp)pt.p=+(pt.p+dp).toFixed(ds.dec)};
+  list.forEach(d=>{mv(d.p1);mv(d.p2);if(dp&&(d.type==="long"||d.type==="short")){["tp","sl"].forEach(f=>{if(typeof d[f]==="number")d[f]=+(d[f]+dp).toFixed(ds.dec)})}});panes.forEach(q=>{q.dirty=true});save();return true}
 function shiftBars(p,t,n){const l=tToLg(p,t);return l==null?t+n*tfSec(p):lgToT(p,l+n)}
 // per-chart geometry of each drawing (handles, text box, channel edge), so two charts of one symbol don't mix them up
 function geoSave(p,d){(p._geo=p._geo||new Map()).set(d.id,{hs:d._hs,box:d._box,o:d._o})}
@@ -2007,7 +2012,7 @@ function visPop(anchor,d,p){
 }
 
 // ================= time format =================
-function hhmm(d){const h=d.getUTCHours(),m=pad2(d.getUTCMinutes());return G.cstyle&&G.cstyle.h12?((h%12)||12)+":"+m+(h<12?" am":" pm"):pad2(h)+":"+m}
+function hhmm(d){const h=d.getUTCHours(),m=pad2(d.getUTCMinutes());return G.cstyle&&G.cstyle.h12?((h%12)||12)+":"+m+(h<12?" AM":" PM"):pad2(h)+":"+m}
 
 // ================= reset view =================
 function resetView(p){if(!p)return;p.chart.timeScale().applyOptions({barSpacing:8,rightOffset:12});p.chart.timeScale().scrollToRealTime();p.chart.priceScale("right").applyOptions({autoScale:true});p.dirty=true;if(G.syncTime)setTimeout(()=>alignFrom(p),0)}
@@ -2628,6 +2633,7 @@ document.addEventListener("keydown",e=>{if(!$("modal").hidden)return;if(e.target
   if((k==="delete"||k==="backspace")&&multi.length){e.preventDefault();e.stopImmediatePropagation();deleteMulti();return}
   if(k==="escape"&&multi.length)setMulti([]);
   if(e.altKey&&!mod&&(k==="a"||e.code==="KeyA")){e.preventDefault();const p=hoverPane>=0?panes[hoverPane]:activePane(),ds=dsOf(p);const pr=p._cy!=null?pOf(p,p._cy):(p.view.length?p.view[p.view.length-1].close:null);if(pr!=null)addAlert(ds,pr);return}
+  if(!mod&&!e.altKey&&!e.shiftKey&&/^arrow(left|right|up|down)$/.test(k)&&(selected||multi.length)&&nudgeSel(k)){e.preventDefault();e.stopImmediatePropagation();return}
   if(mod&&k==="a"){e.preventDefault();const p=activePane(),l=(G.drawings[dsOf(p).id]||[]).filter(d=>visOK(d,tfSec(p)));setMulti(l);if(l.length){select(l[l.length-1],dsOf(p).id);toast(l.length+" drawings selected.")}return}
   if(mod&&k==="z"&&!e.shiftKey){e.preventDefault();undo();return}
   if(mod&&(k==="y"||(k==="z"&&e.shiftKey))){e.preventDefault();redo();return}
