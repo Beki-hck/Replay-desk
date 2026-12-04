@@ -697,17 +697,19 @@ const aggCache=new Map();
 function hm(s){const m=String(s||"").match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:0}
 function inRTH(t){const m=Math.floor(((t+tzOff(t,"America/New_York"))%86400+86400)%86400/60);const a=hm(G.rth.from),b=hm(G.rth.to);return a<=b?m>=a&&m<b:m>=a||m<b}
 function getAgg(dsId,tfStr,sess){
-  const key=dsId+"|"+tfStr+"|"+sess+"|"+G.tz+"|"+(sess==="RTH"?G.rth.from+G.rth.to:"");if(aggCache.has(key))return aggCache.get(key);
+  const key=dsId+"|"+tfStr+"|"+sess+"|"+G.tz+"|"+(G.dayStart??1080)+"|"+(sess==="RTH"?G.rth.from+G.rth.to:"");if(aggCache.has(key))return aggCache.get(key);
   const ds=ensure(dsId),bars=ds.bars,tf=parseTf(tfStr)||parseTf("1h"),agg=[],bucketOf=new Int32Array(bars.length),incl=new Uint8Array(bars.length);
-  let lastKey=null,hrC=-1,off=0;const rth=sess==="RTH",tz=G.tz,tm=tf.unit==="m",span=tf.n*60;
+  let lastKey=null,hrC=-1,off=0,hrN=-1,offN=0;const rth=sess==="RTH",tz=G.tz,tm=tf.unit==="m",span=tf.n*60,dayShift=((1440-(G.dayStart??1080))%1440)*60;
   for(let i=0;i<bars.length;i++){
     const b=bars[i];
     if(rth&&!inRTH(b.t)){bucketOf[i]=agg.length-1;continue}
     incl[i]=1;
     const hr=Math.floor(b.t/3600);if(hr!==hrC){hrC=hr;off=tzOff(b.t,tz)}const L=b.t+off;let k;
     if(tm){k=Math.floor(L/span);const last=agg[agg.length-1];if(last&&k===lastKey){if(b.h>last.high)last.high=b.h;if(b.l<last.low)last.low=b.l;last.close=b.c;bucketOf[i]=agg.length-1;continue}}
-    if(tf.unit==="m")k=Math.floor(L/(tf.n*60));else if(tf.unit==="D")k=Math.floor(Math.floor(L/86400)/tf.n);
-    else if(tf.unit==="W"){const day=Math.floor(L/86400);k=day-((day+3)%7)}else{const d=new Date(L*1000);k=d.getUTCFullYear()*12+Math.floor(d.getUTCMonth()/tf.n)*tf.n}
+    // daily and higher candles follow the trading day: it starts at 6 PM New York (like TradingView), so Sunday evening joins Monday's candle
+    let Ls=L;if(!tm){if(hr!==hrN){hrN=hr;offN=tzOff(b.t,"America/New_York")}Ls=b.t+offN+dayShift}
+    if(tf.unit==="m")k=Math.floor(L/(tf.n*60));else if(tf.unit==="D")k=Math.floor(Math.floor(Ls/86400)/tf.n);
+    else if(tf.unit==="W"){const day=Math.floor(Ls/86400);k=day-((day+3)%7)}else{const d=new Date(Ls*1000);k=d.getUTCFullYear()*12+Math.floor(d.getUTCMonth()/tf.n)*tf.n}
     const last=agg[agg.length-1];
     if(last&&k===lastKey){if(b.h>last.high)last.high=b.h;if(b.l<last.low)last.low=b.l;last.close=b.c}
     else{
@@ -1068,7 +1070,7 @@ function csRender(){const body=$("csBody");if(!body)return;const tab=G.csTab||"s
     sel("mTop","Top margin",[[0,"0%"],[5,"5%"],[10,"10%"],[15,"15%"],[20,"20%"],[30,"30%"]],cs.mTop==null?10:cs.mTop)+
     sel("mBot","Bottom margin",[[0,"0%"],[5,"5%"],[8,"8%"],[10,"10%"],[15,"15%"],[20,"20%"],[30,"30%"]],cs.mBot==null?8:cs.mBot)+
     sel("font","Scale text size",[[10,10],[11,11],[12,12],[13,13],[14,14]],+cs.font||11)+
-    '<div class="sub">Time</div><div class="frow"><span>Time format</span><div class="seg" role="group" aria-label="Time format"><button data-h12="0" aria-pressed="'+!cs.h12+'">24 hour</button><button data-h12="1" aria-pressed="'+!!cs.h12+'">12 hour</button></div></div>'+
+    '<div class="sub">Time</div><div class="frow"><span>Time format</span><div class="seg" role="group" aria-label="Time format"><button data-h12="0" aria-pressed="'+!cs.h12+'">24 hour</button><button data-h12="1" aria-pressed="'+!!cs.h12+'">12 hour</button></div></div>'+'<div class="frow"><span>Daily candles start</span><div class="seg" role="group" aria-label="Daily candles start"><button data-dstart="1080" aria-pressed="'+((G.dayStart??1080)===1080)+'">6 PM New York</button><button data-dstart="0" aria-pressed="'+((G.dayStart??1080)===0)+'">Midnight</button></div></div>'+''+
     '<p class="muted" style="margin:0;font-size:12px">Log and % scale are the buttons at the bottom right of each chart. The time zone is in the bottom bar.</p>';
   if(tab==="canvas")h='<div class="frow"><span>App theme</span><div class="seg" role="group" aria-label="App theme">'+["auto","dark","light"].map(t=>'<button data-theme="'+t+'" aria-pressed="'+(theme===t)+'">'+t[0].toUpperCase()+t.slice(1)+"</button>").join("")+"</div></div>"+
     '<div class="sub">Background</div>'+col("bg","Background",cc.bg)+
@@ -1867,6 +1869,7 @@ function bindSettings(hostEl){
     if(b.dataset.do==="resetToolStyles"){G.toolStyle={};settingsUI();save();toast("Tools are back to their default look.");return}
     if(b.dataset.colpick){const k=b.dataset.colpick,sp=b.querySelector("span");colorPop(b,{color:G.colors[k]||chartColors()[k]||"#2962ff",label:"Chart color"},c=>{G.colors[k]=c;if(sp)sp.style.background=c;panes.forEach(applyTheme)},()=>{themeAll();settingsUI();save()});return}
     if(b.dataset.cpair){const[u,d]=b.dataset.cpair.split(",");Object.assign(G.colors,{up:u,down:d,wickUp:"",wickDown:"",borderUp:"",borderDown:""});themeAll();settingsUI();save();return}
+    if(b.dataset.dstart!=null){G.dayStart=+b.dataset.dstart;aggCache.clear();panes.forEach(q=>{rebuildIndicators(q);fullRender(q)});settingsUI();ui();save();return}
     if(b.dataset.h12!=null){G.cstyle.h12=b.dataset.h12==="1";themeAll();settingsUI();ui();save();return}
     if(b.dataset.colreset){G.colors[b.dataset.colreset]="";themeAll();settingsUI();save();return}
     if(b.dataset.bgp){G.colors.bg=b.dataset.bgp;if(isLight(b.dataset.bgp)!==isLight(css("--panel"))&&!G.colors.gridColor){}themeAll();settingsUI();save();return}
@@ -3254,7 +3257,7 @@ function setJumpRange(){const ds=activeDs();$("jumpDate").min=fmtDate(ds.times[0
 
 function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.innerHTML='<span><b>New here?</b> 1. Click <b>Select bar</b> (or <b>Random</b>) to pick a start candle · 2. Press <b>Play</b> (Space) · 3. Press <b>B</b> to buy or <b>S</b> to sell. Prices are simulated practice data until you import your own (More → Import).</span><button class="btn sm solid" id="tipOk">Got it</button>';t.hidden=false;$("tipOk").onclick=()=>{G.tipDone=true;t.hidden=true;save()}}
 // ================= persistence =================
-const SAVE_KEYS=["layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl"];
+const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl"];
 let saveT;
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(()=>{try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}},400)}
 function idb(){return new Promise(res=>{try{const r=indexedDB.open("replaydesk",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
