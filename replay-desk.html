@@ -1186,6 +1186,10 @@ function loop(){
   });
   requestAnimationFrame(loop);
 }
+// TradingView-style: a selected or hovered vertical line shows its exact time on the time axis
+function drawVlineTags(p,g,pw,ph,ds){if(G.hideDraw)return;const ah=p.ov.clientHeight-ph;if(ah<12)return;
+  (G.drawings[ds.id]||[]).forEach(d=>{if(d.type!=="vline"||!((selected&&selected.id===d.id)||p.hoverId===d.id))return;const x=xOf(p,d.p1.t);if(x==null||x<0||x>pw)return;
+    const txt=fmtT(d.p1.t,true);g.save();g.font="11px "+FN;const w=g.measureText(txt).width+12,h=Math.min(20,ah-2),x0=clamp(x-w/2,0,pw-w);g.fillStyle=d.color||css("--info");g.fillRect(x0,ph+1,w,h);g.fillStyle="#fff";g.textBaseline="middle";g.fillText(txt,x0+6,ph+1+h/2);g.restore()})}
 function drawOverlay(p,ps){
   const dpr=window.devicePixelRatio||1,W=p.chartEl.clientWidth,Hh=p.chartEl.clientHeight;
   if(p.ov.width!==Math.round(W*dpr)||p.ov.height!==Math.round(Hh*dpr)){p.ov.width=Math.round(W*dpr);p.ov.height=Math.round(Hh*dpr);p.ov.style.width=W+"px";p.ov.style.height=Hh+"px"}
@@ -1209,7 +1213,7 @@ function drawOverlay(p,ps){
   }
   drawMultiMarks(p,g);if(p._box){const a=p._box.a,b=p._box.b;g.fillStyle=hexA(css("--accent"),.08);g.strokeStyle=css("--accent");g.lineWidth=1;g.setLineDash([4,3]);g.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.strokeRect(Math.min(a.x,b.x)+.5,Math.min(a.y,b.y)+.5,Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.setLineDash([])}
   g.restore();
-  drawAxisTags(p,g,pw,ph,W);try{drawCountdown(p,g,pw,ph,W)}catch(e){}updOTB(p);
+  drawAxisTags(p,g,pw,ph,W);try{drawCountdown(p,g,pw,ph,W)}catch(e){}try{drawVlineTags(p,g,pw,ph,ds)}catch(e){}updOTB(p);
   positionFloat(p);
 }
 function lineAt(g,x0,y,x1,color,w,dash){g.strokeStyle=color;g.lineWidth=w||1;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,Math.round(y)+.5);g.lineTo(x1,Math.round(y)+.5);g.stroke();g.setLineDash([])}
