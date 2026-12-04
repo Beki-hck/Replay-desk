@@ -2634,10 +2634,13 @@ function ledgerTrade(p,d){const ds=dsOf(p),s=d.type==="long"?1:-1,e=d.p1.p,st=d.
   return r}
 function askLedgerUrl(then){modal('<h3>Where is your Edge Ledger?<button class="btn icon sm" data-close aria-label="Close">✕</button></h3><p class="muted" style="margin:0 0 10px;font-size:13px">Paste the web address of your Edge Ledger. Trades open there already filled in.</p><input type="url" id="elUrl" style="width:100%" value="'+esc(G.ledgerUrl||"https://edge-ledger.pages.dev/")+'"><div class="inl" style="margin-top:12px"><button class="btn solid" id="elGo">Save and send</button></div>');
   $("elGo").onclick=()=>{const v=$("elUrl").value.trim();if(!/^https:\/\/\S+$/.test(v))return toast("Use the full address, starting with https://");G.ledgerUrl=v;save();closeModal();then()}}
-function sendToLedger(p,d){if(/^https?:$/.test(location.protocol)){if(!G.ledgerUrl)return askLedgerUrl(()=>sendToLedger(p,d));const r=ledgerTrade(p,d);
+function ledgerShot(){try{const keep=selected;select(null);panes.forEach(q=>drawOverlay(q,q.chart.paneSize(0)));const cv=snapshotCanvas();if(keep)select(keep,keep.ds);
+    const k=Math.min(1,1600/cv.width),c2=document.createElement("canvas");c2.width=Math.round(cv.width*k);c2.height=Math.round(cv.height*k);c2.getContext("2d").drawImage(cv,0,0,c2.width,c2.height);
+    for(const q of [0.85,0.7,0.55]){const u=c2.toDataURL("image/jpeg",q);if(u.length<1400000)return u}}catch(e){console.error(e)}return null}
+function sendToLedger(p,d){if(/^https?:$/.test(location.protocol)){if(!G.ledgerUrl)return askLedgerUrl(()=>sendToLedger(p,d));const r=ledgerTrade(p,d);r.shot=ledgerShot();
     window.open(G.ledgerUrl.replace(/#.*$/,"")+"#nocta="+encodeURIComponent(JSON.stringify(r)),"edgeledger");toast(r.dir+" "+r.instrument+" sent to Edge Ledger. Add your notes there, then Save.");return}
-  const r=ledgerTrade(p,d);let ok=false;
-  try{const q=JSON.parse(localStorage.getItem(LEDGER_INBOX)||"[]");q.push(r);localStorage.setItem(LEDGER_INBOX,JSON.stringify(q.slice(-20)));ok=true}catch(e){}
+  const r=ledgerTrade(p,d);r.shot=ledgerShot();let ok=false;
+  try{const q=JSON.parse(localStorage.getItem(LEDGER_INBOX)||"[]");q.push(r);localStorage.setItem(LEDGER_INBOX,JSON.stringify(q.slice(-3)));ok=true}catch(e){}
   const txt=JSON.stringify(r);try{navigator.clipboard&&navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
   toast(r.dir+" "+r.instrument+" "+r.date+" "+r.time+" UTC · "+r.rr.toFixed(2)+"R"+(r.resultR!=null?" · result "+(r.resultR>0?"+":"")+r.resultR+"R":"")+(ok?". Switch to Edge Ledger to finish it (also copied, so Ctrl+V there works too).":". Copied. Press Ctrl+V in Edge Ledger."))}
 function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
@@ -3049,14 +3052,14 @@ function snapshotCanvas(){
   const out=document.createElement("canvas");out.width=Math.round(hr.width*dpr);out.height=Math.round((hr.height+head)*dpr);
   const g=out.getContext("2d");g.scale(dpr,dpr);g.fillStyle=css("--bg");g.fillRect(0,0,hr.width,hr.height+head);
   g.fillStyle=css("--fg");g.font="800 14px Manrope, system-ui, sans-serif";g.textBaseline="middle";g.fillText("Nocta",8,head/2);
-  g.font="500 12px "+FN;g.fillStyle=css("--muted");g.fillText(fmtT(S().T,true)+" "+tzShort()+" · "+S().name,120,head/2);
+  g.font="500 12px "+FN;g.fillStyle=css("--muted");g.fillText(liveOn?fmtT(Math.floor(Date.now()/1000),true)+" "+tzShort()+" · Live":fmtT(S().T,true)+" "+tzShort()+" · "+S().name,120,head/2);
   panes.forEach(p=>{const r=p.chartEl.getBoundingClientRect(),x=r.left-hr.left,y=r.top-hr.top+head;
     const shot=p.chart.takeScreenshot();g.drawImage(shot,x,y,r.width,r.height);g.drawImage(p.ov,x,y,r.width,r.height);
     g.font="700 12px Manrope, system-ui, sans-serif";const tag=dsOf(p).symbol+" · "+cfg(p).tf+(cfg(p).sess==="RTH"?" · RTH":"");const tw=g.measureText(tag).width+14;g.fillStyle=hexA(chartColors().bg,.88);g.fillRect(x+6,y+6,tw,22);g.fillStyle=chartColors().fg;g.fillText(tag,x+13,y+17)});
   return out;
 }
 function openSnapshot(){
-  const cv=snapshotCanvas(),url=cv.toDataURL("image/png"),name="replay-desk-"+fmtDate(S().T)+"-"+fmtT(S().T).slice(-5).replace(":","")+".png";
+  const cv=snapshotCanvas(),url=cv.toDataURL("image/png"),name="nocta-"+fmtDate(liveOn?Math.floor(Date.now()/1000):S().T)+"-"+fmtT(S().T).slice(-5).replace(":","")+".png";
   modal('<h3>Snapshot<button class="btn icon sm" data-close aria-label="Close">✕</button></h3><img class="snapimg" alt="Snapshot of the charts" src="'+url+'"><div class="inl" style="flex-wrap:wrap"><button class="btn solid" id="snapSave">Save PNG</button><button class="btn" id="snapCopy">Copy image</button></div>');
   $("snapSave").onclick=()=>cv.toBlob(b=>saveFile(name,b,"image/png").then(ok=>{if(ok)toast("Snapshot saved.")}));
   $("snapCopy").onclick=()=>cv.toBlob(async b=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);toast("Snapshot copied. Paste it anywhere.")}catch(e){toast("Copying images is blocked here. Use Save PNG.")}});
