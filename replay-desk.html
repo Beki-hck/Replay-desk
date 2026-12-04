@@ -885,7 +885,7 @@ function computeView(p){
 }
 function fullRender(p,keep){
   const v=computeView(p),A=v.A,ts=p.chart.timeScale(),oldStart=p.start,rg=keep&&p.view.length?ts.getVisibleLogicalRange():null;
-  p.idx=v.idx;p.b=v.b;
+  p.idx=v.idx;p.b=v.b;p.A=A;
   if(v.b<0){p.view=[];p.start=0;p.candle.setData([]);if(p.alt)p.alt.setData([]);p.series.forEach(s=>s.api.setData([]));setMarkers(p);p.dirty=true;return}
   let start;
   if(selectMode){const ds=dsOf(p),ti=lastLE(ds.times,S().T),bT=Math.max(0,ti<0?0:A.bucketOf[ti]);start=Math.max(0,bT-30000);p.view=A.agg.slice(start,Math.min(A.agg.length,bT+12000)).map(toBar)}
@@ -1160,7 +1160,10 @@ function bindRbar(){const bar=$("rbar"),grip=$("rbarGrip");if(!bar||!grip)return
   grip.addEventListener("dblclick",()=>{G.rbarPos=null;place();save()})}
 
 // ================= coordinates =================
-function xOf(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p),i=lastLE(v,t,"time");let lg;
+function xOf(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p);
+  // TradingView: a drawing point sits on the candle that contains its time (on the daily, 00:00 and 09:30 are the same candle)
+  const A=p.A,ds=dsOf(p);if(A&&ds&&ds.times&&ds.times.length){const j=lastLE(ds.times,t);if(j>=0&&j<=p.idx&&A.incl[j]&&t<ds.times[j]+Math.max(ds.baseSec,60)*1.5){const b=A.bucketOf[j]-p.start;if(b>=0&&b<n)return lgToX(p,b)}}
+  const i=lastLE(v,t,"time");let lg;
   if(i<0)lg=(t-v[0].time)/sec;else if(i===n-1)lg=i+(t-v[i].time)/sec;else lg=i+Math.min(.999,(t-v[i].time)/(v[i+1].time-v[i].time));
   return lgToX(p,lg)}
 function lgToX(p,lg){const ts=p.chart.timeScale(),f=Math.floor(lg),a=ts.logicalToCoordinate(f);if(a==null)return null;if(lg===f)return a;const b=ts.logicalToCoordinate(f+1);return b==null?a:a+(lg-f)*(b-a)}
@@ -1193,7 +1196,7 @@ function loop(){
   });
   requestAnimationFrame(loop);
 }
-// TradingView-style: every vertical line shows its exact time on the time axis
+// TradingView-style: a selected or hovered vertical line shows its exact time on the time axis
 // TradingView-style: the time axis keeps going into the empty space right of the last candle, so you can see (and draw at) times that haven't happened yet
 function drawFutureAxis(p,g,pw,ph){const v=p.view,n=v.length;if(!n)return;const ah=p.ov.clientHeight-ph;if(ah<12)return;
   const lastX=lgToX(p,n-1);if(lastX==null||lastX>pw-20)return;const sec=tfSec(p),lastT=v[n-1].time,bs=p.chart.timeScale().options().barSpacing;
@@ -1208,7 +1211,7 @@ function drawFutureAxis(p,g,pw,ph){const v=p.view,n=v.length;if(!n)return;const 
   g.restore()}
 function lumOf(c){const m=String(c).match(/^#([0-9a-f]{6})/i);let r,g,b;if(m){const n=parseInt(m[1],16);r=n>>16;g=n>>8&255;b=n&255}else{const q=String(c).match(/(\d+)\D+(\d+)\D+(\d+)/);if(!q)return 0;r=+q[1];g=+q[2];b=+q[3]}return(.299*r+.587*g+.114*b)/255}
 function drawVlineTags(p,g,pw,ph,ds){if(G.hideDraw)return;const ah=p.ov.clientHeight-ph;if(ah<12)return;
-  (G.drawings[ds.id]||[]).forEach(d=>{if(d.type!=="vline"||d.tlab===false||!visOK(d,tfSec(p)))return;const x=xOf(p,d.p1.t);if(x==null||x<0||x>pw)return;
+  (G.drawings[ds.id]||[]).forEach(d=>{if(d.type!=="vline"||!visOK(d,tfSec(p))||!((selected&&selected.id===d.id)||p.hoverId===d.id||multi.includes(d)))return;const x=xOf(p,d.p1.t);if(x==null||x<0||x>pw)return;
     const txt=fmtT(d.p1.t,true);g.save();g.font="11px "+FN;const w=g.measureText(txt).width+12,h=Math.min(20,ah-2),x0=clamp(x-w/2,0,pw-w);const bg=d.color||css("--info");g.fillStyle=bg;g.fillRect(x0,ph+1,w,h);g.fillStyle=lumOf(bg)>.6?"#111":"#fff";g.textBaseline="middle";g.fillText(txt,x0+6,ph+1+h/2);g.restore()})}
 function drawOverlay(p,ps){
   const dpr=window.devicePixelRatio||1,W=p.chartEl.clientWidth,Hh=p.chartEl.clientHeight;
@@ -1402,7 +1405,7 @@ function attachPointer(p){
     for(let k=list.length-1;k>=0;k--){const d=list[k];if(!locked(d)){const ek=lsEdge(p,d,q);if(ek)return grab(d,ek)}
       if(hitShape(p,d,q.x,q.y)){if(!locked(d)&&!isMulti(d)){const hh=geoHs(p,d).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<7);if(hh)return grab(d,hh[2])}
         select(d,ds.id);if(!locked(d)){const snap=o=>{const c=JSON.parse(JSON.stringify({p1:o.p1,p2:o.p2,sl:o.sl,tp:o.tp}));c.l1=tToLg(p,o.p1.t);c.l2=o.p2?tToLg(p,o.p2.t):null;return c};
-          act={mode:"move",d,sx:q.x,sy:q.y,lg0:xToLg(p,q.x),p0:pOf(p,q.y),free:["measure","drange","prange","brush","path"].includes(d.type),orig:snap(d),others:isMulti(d)?multi.filter(x=>x!==d&&!locked(x)).map(x=>({d:x,o:snap(x)})):[]};if(!isMulti(d)&&multi.length)setMulti([]);lock(true);capture(e)}stop(e);return}}
+          act={mode:"move",d,sx:q.x,sy:q.y,lg0:xToLg(p,q.x),p0:pOf(p,q.y),free:["measure","prange","brush","path"].includes(d.type),orig:snap(d),others:isMulti(d)?multi.filter(x=>x!==d&&!locked(x)).map(x=>({d:x,o:snap(x)})):[]};if(!isMulti(d)&&multi.length)setMulti([]);lock(true);capture(e)}stop(e);return}}
     if(selected)select(null);if(multi.length)setMulti([]);
   },true);
   el.addEventListener("dblclick",e=>{const q=pt(e);const d=G.hideDraw?null:(G.drawings[dsOf(p).id]||[]).slice().reverse().find(d=>visOK(d,tfSec(p))&&hitShape(p,d,q.x,q.y));if(d){if(d.type==="text"||d.type==="callout")editText(p,d);else{select(d,dsOf(p).id);shapeSettings(d,p)}stop(e)}},true);
@@ -1422,7 +1425,7 @@ function attachPointer(p){
       const hid=hd&&(hd.type==="long"||hd.type==="short")?hd.id:null;if(p.hoverD!==hid){p.hoverD=hid;p.dirty=true}
       const ho=(p.hits.find(h=>h.k==="pos"&&inR(q,h.r))||{}).o||null;if(p.hoverO!==ho){p.hoverO=ho;p.dirty=true}return}
     const t=tOf(p,q.x,true);let pr=pOf(p,q.y);if(pr==null)return;
-    if(act.mode==="create"){const d=act.d;pr=snapP(p,q,pr);d.p2={t:d.type==="measure"||d.type==="drange"||d.type==="prange"?tOf(p,q.x,false):t,p:pr};if(e.shiftKey)straighten(p,d,"p2");act.moved=act.moved||Math.hypot(q.x-act.sx,q.y-act.sy)>5}
+    if(act.mode==="create"){const d=act.d;pr=snapP(p,q,pr);d.p2={t:d.type==="measure"||d.type==="prange"?tOf(p,q.x,false):t,p:pr};if(e.shiftKey)straighten(p,d,"p2");act.moved=act.moved||Math.hypot(q.x-act.sx,q.y-act.sy)>5}
     else if(act.mode==="order"){const o=act.h.o,dec=dsOf(p).dec,nv=+pr.toFixed(dec);if(act.abort!==dragAbort){delete o._drag;act=null;lock(false);markDirty(p);return}if(Math.abs(q.y-act.sy)>2)act.moved=true;if(o!==draft&&act.h.f!=="entry"){o._pend=o._pend||{};o._pend[act.h.f]=nv}else{if(act.h.f==="entry"){const dl=nv-o.entry;if(o.sl!=null)o.sl=+(o.sl+dl).toFixed(dec);if(o.tp!=null)o.tp=+(o.tp+dl).toFixed(dec);o.market=false}o[act.h.f]=nv}if(draft===o)ticketUI()}
     else if(act.mode==="handle"){const d=act.d,k=act.key;pr=snapP(p,q,pr);
       if(k==="p1"){if(d.type==="long"||d.type==="short"){const dp=pr-d.p1.p;d.p1={t,p:pr};d.sl+=dp;d.tp+=dp;d.p2.p=pr}else d.p1={t,p:pr}}
@@ -1433,7 +1436,7 @@ function attachPointer(p){
       else if(k==="tp"||k==="sl")d[k]=pr;
       if(e.shiftKey&&(k==="p1"||k==="p2")&&d.type!=="long"&&d.type!=="short")straighten(p,d,k)}
     else if(act.mode==="move"){if(!act.moved){if(Math.hypot(q.x-act.sx,q.y-act.sy)<4)return;act.moved=true}
-      const lgN=xToLg(p,q.x);if(lgN==null||act.lg0==null)return;const dl=act.free?lgN-act.lg0:Math.round(lgN-act.lg0),dp=pr-act.p0,mt=(l,t0)=>l==null?t0+dl*tfSec(p):lgToT(p,l+dl);
+      const lgN=xToLg(p,q.x);if(lgN==null||act.lg0==null)return;const dl=act.free?lgN-act.lg0:Math.round(lgN-act.lg0),dp=pr-act.p0,mt=(l,t0)=>l==null?t0+dl*tfSec(p):lgToT(p,(act.free||!dl?l:Math.round(l))+dl);
       [{d:act.d,o:act.orig},...(act.others||[])].forEach(({d,o})=>{d.p1={t:mt(o.l1,o.p1.t),p:o.p1.p+dp};if(o.p2)d.p2={t:mt(o.l2,o.p2.t),p:o.p2.p+dp};if(o.sl!=null){d.sl=o.sl+dp;d.tp=o.tp+dp}})}
     else if(act.mode==="box"){p._box={a:act.a,b:q}}
     markDirty(p);
@@ -1448,7 +1451,7 @@ function attachPointer(p){
   el.addEventListener("pointerup",onUp,true);el.addEventListener("pointercancel",onUp,true);
   function stop(e){e.preventDefault();e.stopPropagation()}
   function startCreate(type,q,e){
-    const t=tOf(p,q.x,!["measure","drange","prange"].includes(type));let pr=pOf(p,q.y);if(pr==null)return;pr=snapP(p,q,pr);const ds=dsOf(p);
+    const t=tOf(p,q.x,!["measure","prange"].includes(type));let pr=pOf(p,q.y);if(pr==null)return;pr=snapP(p,q,pr);const ds=dsOf(p);
     const d={id:"d"+(G.nextId++),type,ds:ds.id,p1:{t,p:pr},color:["measure","prange"].includes(type)?null:type==="callout"?COLORS[0]:COLORS[1],w:1.5,dash:0};applyToolStyle(d);if(type==="airange")d.color="#a46bff";
     if(type==="long"||type==="short"){const dist=stopDist(ds,pr)||atrNow(ds)||pr*0.002,s=type==="long"?1:-1,rr=G.risk.tpUnit==="R"&&G.risk.tpVal>0?G.risk.tpVal:2;d.sl=pr-s*dist;d.tp=pr+s*dist*rr;const x2=lgToX(p,(xToLg(p,q.x)||0)+20);d.p2={t:x2!=null?tOf(p,x2,true):t+tfSec(p)*20,p:pr};pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
     if(type==="text"||type==="callout"){d.text="";pushDrawing(d);doneTool();markDirty(p);editText(p,d);return}
@@ -2484,7 +2487,7 @@ function drawDefaultsHTML(){const L=G.lsDefault||{},ts=G.toolStyle||{},n=Object.
    '<p class="muted" style="margin:0;font-size:12px">Every tool remembers the last color, width and line style you picked'+(n?" ("+n+" saved)":"")+'.</p>'+(n?'<button class="btn sm" data-do="resetToolStyles">Forget remembered styles</button>':"")+"</div>";}
 
 function importedListHTML(){const l=Object.values(DS).filter(d=>d.source==="csv");if(!l.length)return"";
-  return'<div class="objs">'+l.map(d=>{const y0=new Date(d.bars[0].t*1000).toISOString().slice(0,10),y1=new Date(d.bars[d.bars.length-1].t*1000).toISOString().slice(0,10);return'<div class="frow"><span><b>'+esc(d.symbol)+'</b> <small class="muted">'+d.bars.length.toLocaleString()+' candles · '+y0+' to '+y1+'</small></span><button class="btn sm" data-rmds="'+esc(d.id)+'" aria-label="Remove '+esc(d.symbol)+'">Remove</button></div>'}).join("")+"</div>"}
+  return'<div class="objs">'+l.map(d=>{const n=d.bars?d.bars.length:d._n,t0=d.bars?d.bars[0].t:d._t0,t1=d.bars?d.bars[d.bars.length-1].t:d._t1;const y0=new Date(t0*1000).toISOString().slice(0,10),y1=new Date(t1*1000).toISOString().slice(0,10);return'<div class="frow"><span><b>'+esc(d.symbol)+'</b> <small class="muted">'+(n||0).toLocaleString()+' candles · '+y0+' to '+y1+'</small></span><button class="btn sm" data-rmds="'+esc(d.id)+'" aria-label="Remove '+esc(d.symbol)+'">Remove</button></div>'}).join("")+"</div>"}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-rmds]");if(!b)return;const id=b.dataset.rmds,d=DS[id];if(!d)return;
   confirmBox("Remove "+d.symbol+" data?","The candles are removed from this browser. Trades on it stay in your sessions.","Remove",()=>{delete DS[id];aggCache.forEach((v,k)=>{if(k.startsWith(id+"|"))aggCache.delete(k)});G.panes.forEach(c=>{if(c.ds===id)c.ds="EURUSD"});G.panes.forEach(c=>ensure(c.ds));
     renderLegends();panes.forEach(q=>{applyTheme(q);rebuildIndicators(q);fullRender(q)});setJumpRange();ui();settingsUI();save();saveData();toast(d.symbol+" removed.")},true)});
@@ -3261,11 +3264,12 @@ const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","
 let saveT;
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(()=>{try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}},400)}
 function idb(){return new Promise(res=>{try{const r=indexedDB.open("replaydesk",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
-function idbGet(k){return Promise.race([new Promise(r=>setTimeout(()=>r(undefined),2500)),idb().then(db=>db?new Promise(res=>{try{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}}):undefined)])}
+function idbGet(k,ms,tv){return Promise.race([new Promise(r=>setTimeout(()=>r(tv),ms||2500)),idb().then(db=>db?new Promise(res=>{try{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}}):undefined)])}
 function idbSet(k,v){return idb().then(db=>db?new Promise(res=>{try{const tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=()=>res(true);tx.onerror=tx.onabort=()=>res(false)}catch(e){res(false)}}):false)}
 function packBars(b){const n=b.length,a=new Float64Array(n*5);for(let i=0;i<n;i++){const x=b[i],j=i*5;a[j]=x.t;a[j+1]=x.o;a[j+2]=x.h;a[j+3]=x.l;a[j+4]=x.c}return a}
 function unpackBars(a){const n=a.length/5,b=new Array(n);for(let i=0;i<n;i++){const j=i*5;b[i]={t:a[j],o:a[j+1],h:a[j+2],l:a[j+3],c:a[j+4]}}return b}
-function saveData(){const list=Object.values(DS).filter(d=>d.source==="csv").map(d=>({id:d.id,symbol:d.symbol,a:packBars(d.bars)}));
+let CSV_LOADED=false;
+function saveData(){if(!CSV_LOADED){toast("Not saved: your imported data hasn’t finished loading. Refresh and try again.");return Promise.resolve(false)}const list=Object.values(DS).filter(d=>d.source==="csv").map(d=>({id:d.id,symbol:d.symbol,a:d.bars?packBars(d.bars):d._packed}));
   return idbSet("csv",list).then(ok=>{if(ok){try{localStorage.removeItem(LS+".data")}catch(e){}}else toast("Your browser wouldn't save this data. Import it again next time.");return ok})}
 function load(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
 function defaultT(){const t=ensure("EURUSD").times;return t[Math.floor(t.length*0.3)]}
@@ -3429,8 +3433,8 @@ function drawReplayTrade(p,g,pw,ph,ds){
 {const _hit=hitShape;hitShape=function(p,d,x,y){geoUse(p,d);return _hit(p,d,x,y)}}
 // ================= boot =================
 loadSamples();
-idbGet("csv").then(list=>{let old=null;try{old=load(LS+".data")}catch(e){}
-  let cleaned=false;try{(list||[]).forEach(d=>{const fl=dropFiller(unpackBars(d.a));if(fl.removed)cleaned=true;registerDs(d.id,d.symbol,"csv",fl.bars)})}catch(e){}if(cleaned)saveData();
+idbGet("csv",20000,"TIMEOUT").then(list=>{if(list==="TIMEOUT"){list=undefined;CSV_LOADED=false;setTimeout(()=>toast("Your imported price data took too long to load. Refresh to try again."),3000)}else CSV_LOADED=true;let old=null;try{old=load(LS+".data")}catch(e){}
+  try{(list||[]).forEach(d=>{const a=d.a;registerDs(d.id,d.symbol,"csv",null,()=>dropFiller(unpackBars(a)).bars,a.length>=5?a[4]:1);const x=DS[d.id];x._packed=a;x._n=a.length/5;x._t0=a[0];x._t1=a[a.length-5]})}catch(e){}
   try{(old||[]).forEach(d=>{if(!DS[d.id])registerDs(d.id,d.symbol,"csv",d.bars)});if(old&&old.length)saveData()}catch(e){}
   boot2()});
 function symFromName(n){const stop=/^(DAT|ASCII|MT|M\d+|H\d+|D\d+|BID|ASK|CANDLESTICK|CSV|TXT|TICK|MIN|MINUTE|HOUR|DATA|HISTDATA|DUKASCOPY|GMT|UTC|ALL|OHLC|1M|5M|1H)$/i;
@@ -3439,7 +3443,7 @@ async function importPriceFiles(fs){toast("Reading "+fs.length+" file"+(fs.lengt
   for(const f of fs){try{const bars=parsePriceCSV(await f.text()),sym=symFromName(f.name);(groups[sym]=groups[sym]||[]).push(bars)}catch(err){bad.push(f.name+": "+err.message)}}
   const syms=Object.keys(groups);if(!syms.length)return toast("Couldn't read "+(bad[0]||"these files")+".");
   let lastId=null,msgs=[];
-  for(const sym of syms){const id="CSV_"+sym.replace(/[^A-Za-z0-9]/g,"_"),prev=DS[id]&&DS[id].source==="csv"?DS[id].bars:[];
+  for(const sym of syms){const id="CSV_"+sym.replace(/[^A-Za-z0-9]/g,"_"),prev=DS[id]&&DS[id].source==="csv"?ensure(id).bars:[];
     let all=prev.concat(...groups[sym]);all.sort((a,b)=>a.t-b.t);const d0=[];for(const b of all)if(!d0.length||b.t>d0[d0.length-1].t)d0.push(b);const d=dropFiller(d0).bars;
     registerDs(id,sym,"csv",d);lastId=id;const y0=new Date(d[0].t*1000).getUTCFullYear(),y1=new Date(d[d.length-1].t*1000).getUTCFullYear();
     msgs.push(sym+": "+d.length.toLocaleString()+" candles, "+(y0===y1?y0:y0+" to "+y1)+(prev.length?" (added to what you had)":""))}
@@ -3770,11 +3774,11 @@ function liveSave(){if(saveSuppress)return;if(liveOn)LV.st.panes=G.panes;try{loc
 function liveCred(){try{return JSON.parse(localStorage.getItem(LIVE_CRED)||"null")}catch(e){return null}}
 const liveId=e=>"LIVE:"+e;
 function liveReg(epic){const id=liveId(epic);if(!DS[id])registerDs(id,epic,"live",null,()=>[],/US|DE|UK|J225|HK/.test(epic)?20000:1);return id}
-// one request at a time, ~8/s max (Capital.com limit is 10/s)
-function capReq(path,opt){const run=async()=>{await new Promise(r=>setTimeout(r,125));
+// requests start at most ~8 per second (Capital.com limit is 10/s); several can be in flight at once so loading is fast
+let capNext=0;function capReq(path,opt){const run=async()=>{const now=performance.now(),at=Math.max(now,capNext);capNext=at+125;if(at>now)await new Promise(r=>setTimeout(r,at-now));
     const h=Object.assign({"Content-Type":"application/json"},LV.cst?{CST:LV.cst,"X-SECURITY-TOKEN":LV.xst}:{},(opt&&opt.headers)||{});
     const r=await fetch(CAP.rest+path,Object.assign({},opt,{headers:h}));return r};
-  const p=LV.busy.then(run,run);LV.busy=p.catch(()=>{});return p}
+  return LV.cst||!(opt&&opt.method==="POST")?run():run()}
 async function capGet(path,retried){const r=await capReq(path);
   if(r.status===401&&!retried){await capLogin();return capGet(path,true)}
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.errorCode||("HTTP "+r.status));e.code=j.errorCode;throw e}return j}
@@ -3794,9 +3798,20 @@ async function capPrices(epic,res,from,to){try{return capBars(await capGet("/pri
 const LIVE_MIN_PAGES=10,LIVE_CSV_MAX=300000;
 async function liveLoad(epic){if(LV.loading[epic])return LV.loading[epic];
   const job=(async()=>{const id=liveReg(epic),now=Math.floor(Date.now()/1000);
-    const day=await capPrices(epic,"DAY",now-999*86400,now),hour=await capPrices(epic,"HOUR",now-999*3600,now);
-    let min=[],to=now,empty=0;
-    for(let k=0;k<LIVE_MIN_PAGES&&empty<4;k++){const from=to-999*60,b=await capPrices(epic,"MINUTE",from,to);if(b.length){min=b.concat(min);empty=0}else empty++;to=from-60}
+    // 1) show the saved copy from last time straight away, then only fetch what's new
+    const cache=await idbGet("live:"+epic,4000);
+    if(cache&&cache.a&&cache.a.length>=5&&now-cache.a[cache.a.length-5]<6*86400&&!(DS[id].bars&&DS[id].bars.length)){
+      const cb=unpackBars(cache.a),ds=DS[id];setBars(ds,cb);ds.baseSec=60;Object.assign(ds,instMeta(ds.symbol,cb[cb.length-1].c));ds.tick=Math.pow(10,-ds.dec);
+      const last=cb[cb.length-1].c;ds.dec=Math.max(ds.dec,(String(last).split(".")[1]||"").length);ds.tick=Math.pow(10,-ds.dec);
+      liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id){applyTheme(p);rebuildIndicators(p);fullRender(p);p.chart.timeScale().scrollToRealTime()}});renderLegends();
+      const from=cb[cb.length-1].t-120*60,pages=[];for(let to=now;to>from;to-=999*60)pages.push(capPrices(epic,"MINUTE",Math.max(from,to-999*60),to).catch(()=>[]));
+      const fresh=(await Promise.all(pages)).reverse().flat();
+      if(fresh.length){const f0=fresh[0].t,keep=cb.filter(b=>b.t<f0),out=[];for(const b of keep.concat(fresh))if(!out.length||b.t>out[out.length-1].t)out.push(b);setBars(ds,out)}
+      liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id){rebuildIndicators(p);fullRender(p)}});renderLegends();liveCache(epic);return ds.bars.length}
+    // 2) first time (or saved copy too old): load everything, all requests at once
+    const pgs=[];for(let k=0,to=now;k<LIVE_MIN_PAGES;k++,to-=999*60+60)pgs.push(capPrices(epic,"MINUTE",to-999*60,to).catch(e=>{if(k===0)throw e;return[]}));
+    const [day,hour,...mp]=await Promise.all([capPrices(epic,"DAY",now-999*86400,now),capPrices(epic,"HOUR",now-999*3600,now),...pgs]);
+    const min=mp.reverse().flat();
     const m0=min.length?min[0].t:now,h0=hour.length?hour[0].t:m0;
     let bars=day.filter(b=>b.t<Math.min(h0,m0)-86400).concat(hour.filter(b=>b.t<m0));
     // imported CSVs stay in Replay only (Beki, Dec 4): live charts use Capital.com data alone, so weekly/daily candles match TradingView. G.liveCsv=true brings the old merge back.
@@ -3805,14 +3820,15 @@ async function liveLoad(epic){if(LV.loading[epic])return LV.loading[epic];
     const ds=DS[id];setBars(ds,out);ds.baseSec=60;Object.assign(ds,instMeta(ds.symbol,out.length?out[out.length-1].c:1));ds.tick=Math.pow(10,-ds.dec);
     if(out.length){const last=out[out.length-1].c;ds.dec=Math.max(ds.dec,(String(last).split(".")[1]||"").length);ds.tick=Math.pow(10,-ds.dec)}
     liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id){applyTheme(p);rebuildIndicators(p);fullRender(p);p.chart.timeScale().scrollToRealTime()}});renderLegends();
-    return out.length})();
+    liveCache(epic);return out.length})();
   LV.loading[epic]=job;job.finally(()=>{delete LV.loading[epic]});return job}
 function liveCsvFor(epic){const fam=[[/^US100$/,/NAS|NDX|US100|USTEC|NQ/],[/^US500$/,/US500|SPX|SP500|USA500|ES/],[/^US30$/,/US30|DJ|DOW|USA30|YM/],[/^DE40$/,/GER|DAX|DE40/],[/^GOLD$/,/XAU|GOLD/]];
   const f=fam.find(x=>x[0].test(epic));if(!f)return null;return Object.values(DS).filter(d=>d.source==="csv"&&f[1].test((d.symbol+" "+d.id).toUpperCase().replace(/[^A-Z0-9]/g,""))).map(d=>ensure(d.id)).sort((a,b)=>b.bars.length-a.bars.length)[0]||null}
 function liveInval(id){aggCache.forEach((v,k)=>{if(k.startsWith(id+"|"))aggCache.delete(k)})}
 // new 1-minute candle data from the stream
 function liveBar(epic,b){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||LV.loading[epic])return;const bars=ds.bars,n=bars.length,last=bars[n-1];LV.lastTick=Date.now();
-  if(last&&b.t<last.t)return;
+  // Capital sends each finished 1-minute candle a little late, after quotes have already started the next one. Use it to correct that earlier candle.
+  if(last&&b.t<last.t){const i=lastLE(ds.times,b.t);if(i>=0&&n-i<=10&&bars[i].t===b.t){const x=bars[i];if(x.o!==b.o||x.h!==b.h||x.l!==b.l||x.c!==b.c){x.o=b.o;x.h=b.h;x.l=b.l;x.c=b.c;liveInval(id);(LV.full=LV.full||new Set()).add(id);LV.pend.add(id);if(!LV.raf)LV.raf=requestAnimationFrame(liveFlush)}}return}
   if(last&&b.t===last.t){last.o=b.o;last.h=b.h;last.l=b.l;last.c=b.c;
     aggCache.forEach((A,k)=>{if(!k.startsWith(id+"|")||!A.incl[n-1])return;const a=A.agg[A.bucketOf[n-1]];if(!a)return;
       // rebuild this bucket's high/low from its 1m bars
@@ -3823,7 +3839,7 @@ function liveAlerts(id,ds,px){const prev=LV.lastPx[id];LV.lastPx[id]=px;if(prev=
   L.forEach(a=>a.firedT=Math.floor(Date.now()/1000));markAll();save();const msg=ds.symbol+" reached "+L.map(a=>a.price.toFixed(ds.dec)).join(", ");toast("🔔 Alert: "+msg);
   if(csOn("alertSound",true))try{const ac=new(window.AudioContext||window.webkitAudioContext)();[0,.22].forEach(d=>{const o=ac.createOscillator(),gn=ac.createGain();o.frequency.value=880;gn.gain.value=.1;o.connect(gn);gn.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.16)})}catch(e){}
   try{if(window.Notification&&Notification.permission==="granted")new Notification("Nocta alert",{body:msg})}catch(e){}if($("csBody"))csRender()}
-function liveFlush(){LV.raf=0;const ids=LV.pend;LV.pend=new Set();panes.forEach(p=>{if(ids.has(cfg(p).ds))stepRender(p)});liveChip()}
+function liveFlush(){LV.raf=0;const ids=LV.pend,full=LV.full||new Set();LV.pend=new Set();LV.full=new Set();panes.forEach(p=>{const id=cfg(p).ds;if(full.has(id))fullRender(p,true);else if(ids.has(id))stepRender(p)});liveChip()}
 function liveQuote(q){LV.quotes[q.epic]=q;LV.lastTick=Date.now();const bid=+q.bid;if(isFinite(bid)&&bid>0){const ts=Math.floor((+q.timestamp||Date.now())/60000)*60,ds=DS[liveId(q.epic)];if(ds&&ds.bars&&ds.bars.length){const lb=ds.bars[ds.bars.length-1];if(ts===lb.t)liveBar(q.epic,{t:ts,o:lb.o,h:Math.max(lb.h,bid),l:Math.min(lb.l,bid),c:bid});else if(ts>lb.t)liveBar(q.epic,{t:ts,o:bid,h:bid,l:bid,c:bid})}}if(!LV.qraf)LV.qraf=requestAnimationFrame(()=>{LV.qraf=0;liveChip()})}
 // ---- streaming ----
 function wsSend(dest,payload){if(LV.ws&&LV.ws.readyState===1)LV.ws.send(JSON.stringify({destination:dest,correlationId:String(Date.now()%1e9),cst:LV.cst,securityToken:LV.xst,payload:payload||{}}))}
@@ -3842,7 +3858,9 @@ async function liveBackfill(epic){const ds=DS[liveId(epic)];if(!ds||!ds.bars||!d
 function livePing(){clearInterval(LV.pingT);LV.pingT=setInterval(()=>{if(!LV.st.on)return;wsSend("ping");capGet("/ping").catch(()=>{})},5*60000);
   clearInterval(LV.healT);LV.healT=setInterval(()=>{if(LV.st.on&&liveOn)liveHealAll()},2*60000)}
 // The stream can miss or garble a candle in a fast move (news like NFP). Every 2 minutes, and after a reconnect, re-load the last 45 minutes from Capital and replace finished candles.
-async function liveHealAll(){const eps=[...new Set(panes.map(p=>cfg(p).ds).filter(id=>DS[id]&&DS[id].source==="live").map(id=>DS[id].epic||id.replace(/^LIVE:/,"")))];for(const ep of eps){try{await liveHeal(ep)}catch(e){}}}
+// keep a copy of each live market's candles in this browser so the next refresh shows the chart instantly
+function liveCache(epic){const ds=DS[liveId(epic)];if(!ds||!ds.bars||ds.bars.length<10)return;try{idbSet("live:"+epic,{a:packBars(ds.bars.slice(-60000)),at:Date.now()})}catch(e){}}
+async function liveHealAll(){const eps=[...new Set(panes.map(p=>cfg(p).ds).filter(id=>DS[id]&&DS[id].source==="live").map(id=>DS[id].epic||id.replace(/^LIVE:/,"")))];for(const ep of eps){try{await liveHeal(ep)}catch(e){}}(LV.st.epics||[]).forEach(liveCache)}
 async function liveHeal(epic){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||!ds.bars.length||LV.loading[epic])return;const now=Math.floor(Date.now()/1000),fresh=await capPrices(epic,"MINUTE",now-45*60,now);if(!fresh.length)return;
   const bars=ds.bars,lastT=bars[bars.length-1].t;let changed=false;
   for(const f of fresh){if(f.t>=lastT)continue;const i=lastLE(ds.times,f.t);
@@ -3852,7 +3870,8 @@ async function liveHeal(epic){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||
 async function liveConnect(){liveStatus("wait","Connecting…");
   try{await capLogin()}catch(e){liveStatus("err",e.message);return false}
   liveStatus("wait","Loading price history…");liveStream();livePing();
-  for(const e of LV.st.epics){try{await liveLoad(e)}catch(err){toast(e+": "+err.message)}}
+  const shown=new Set(panes.map(p=>cfg(p).ds)),eps=[...LV.st.epics].sort((a,b)=>shown.has(liveId(b))-shown.has(liveId(a)));
+  await Promise.all(eps.map(e=>liveLoad(e).catch(err=>toast(e+": "+err.message))));
   if(LV.status!=="err")liveStatus(LV.ws&&LV.ws.readyState===1?"on":"wait");return true}
 function liveDisconnect(){LV.st.on=false;clearInterval(LV.pingT);const ws=LV.ws;LV.ws=null;try{ws&&ws.close()}catch(e){}liveStatus("off")}
 // ---- mode switch ----
