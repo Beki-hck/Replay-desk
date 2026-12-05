@@ -556,6 +556,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .mi:hover{background:var(--hover)}
 .floatbar{border-radius:8px}
 .pane{border-radius:4px}.pane.active{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}.pane.active:only-child{border-color:var(--line)}
+.vgrid{display:grid;grid-template-columns:auto 56px 1fr 56px;gap:10px 10px;align-items:center;margin:4px 0 10px}
+.vgrid .vnum{width:56px;padding:4px 6px}
+.dual{position:relative;display:block;height:20px;min-width:120px}
+.dual::before{content:"";position:absolute;left:0;right:0;top:9px;height:3px;border-radius:2px;background:var(--line)}
+.dual input{position:absolute;left:0;top:0;width:100%;height:20px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.dual input::-webkit-slider-runnable-track{background:none;height:20px}
+.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:14px;height:14px;margin-top:3px;border-radius:50%;background:var(--fg);border:2px solid var(--accent);cursor:pointer}
+.dual input::-moz-range-track{background:none}
+.dual input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:var(--fg);border:2px solid var(--accent);cursor:pointer}
+.gann2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 </style>
 
 <div class="app">
@@ -1607,7 +1617,7 @@ function attachPointer(p){
     if(act.mode==="create"){const d=act.d;pr=snapP(p,q,pr);d.p2={t:d.type==="measure"||d.type==="prange"?tOf(p,q.x,false):t,p:pr};if(e.shiftKey)straighten(p,d,"p2");act.moved=act.moved||Math.hypot(q.x-act.sx,q.y-act.sy)>5}
     else if(act.mode==="order"){const o=act.h.o,dec=dsOf(p).dec,nv=+pr.toFixed(dec);if(act.abort!==dragAbort){delete o._drag;act=null;lock(false);markDirty(p);return}if(Math.abs(q.y-act.sy)>2)act.moved=true;if(o!==draft&&act.h.f!=="entry"){o._pend=o._pend||{};o._pend[act.h.f]=nv}else{if(act.h.f==="entry"){const dl=nv-o.entry;if(o.sl!=null)o.sl=+(o.sl+dl).toFixed(dec);if(o.tp!=null)o.tp=+(o.tp+dl).toFixed(dec);o.market=false}o[act.h.f]=nv}if(draft===o)ticketUI()}
     else if(act.mode==="handle"){const d=act.d,k=act.key;pr=snapP(p,q,pr);
-      if(k==="p1"){if(d.type==="long"||d.type==="short"){const dp=pr-d.p1.p;d.p1={t,p:pr};d.sl+=dp;d.tp+=dp;d.p2.p=pr}else d.p1={t,p:pr}}
+      if(k==="p1"){if(d.type==="long"||d.type==="short"){d.p1={t,p:pr};d.p2.p=pr}else d.p1={t,p:pr}}
       else if(k==="p2"){if(d.type==="long"||d.type==="short")d.p2={t,p:d.p1.p};else d.p2={t,p:pr}}
       else if(k==="c12"){d.p1={t,p:d.p1.p};d.p2={t:d.p2.t,p:pr}}
       else if(k==="c21"){d.p2={t,p:d.p2.p};d.p1={t:d.p1.t,p:pr}}
@@ -1679,15 +1689,16 @@ function placeFloat(p,fb,draftBar){const pos=G[draftBar?"floatPosD":"floatPos"];
   fb.style.left="50%";fb.style.transform="translateX(-50%)";fb.style.top=draftBar?"auto":"52px";fb.style.bottom=draftBar?"34px":"auto"}
 function positionFloat(p){
   let fb=p.el.querySelector(".floatbar");
-  const ds=dsOf(p),showSel=!selectMode&&G.active===p.i&&selected&&selected.ds===ds.id&&(G.drawings[ds.id]||[]).includes(selected)&&visOK(selected,tfSec(p)),showDraft=!selectMode&&draft&&draft.ds===ds.id&&G.active===p.i;
-  if(!showSel&&!showDraft){if(fb)fb.remove();return}
-  const key=showDraft?"draft":"sel:"+selected.id+":"+selected.w+":"+selected.dash+":"+!!selected.locked+":"+selected.type;
+  const ds=dsOf(p),showSel=!selectMode&&G.active===p.i&&selected&&selected.ds===ds.id&&(G.drawings[ds.id]||[]).includes(selected)&&visOK(selected,tfSec(p)),showDraft=!selectMode&&draft&&draft.ds===ds.id&&G.active===p.i,showTool=!showSel&&!showDraft&&!selectMode&&G.active===p.i&&tool!=="cursor"&&!!TOOLDEF[tool];
+  if(!showSel&&!showDraft&&!showTool){if(fb)fb.remove();return}
+  const key=showDraft?"draft":showTool?"tool:"+tool:"sel:"+selected.id+":"+selected.w+":"+selected.dash+":"+!!selected.locked+":"+selected.type;
   if(!fb){fb=document.createElement("div");fb.className="floatbar";p.chartEl.appendChild(fb);fb.addEventListener("pointerdown",e=>{e.stopPropagation();if(!e.target.closest("[data-grip]"))return;e.preventDefault();const isD=!!fb.querySelector(".draftTxt"),now=Date.now();if(now-(fb._gt||0)<350){fb._gt=0;G[isD?"floatPosD":"floatPos"]=null;placeFloat(p,fb,isD);save();return}fb._gt=now;const r0=fb.getBoundingClientRect(),cr=p.chartEl.getBoundingClientRect(),dx=e.clientX-r0.left,dy=e.clientY-r0.top;fb.setPointerCapture(e.pointerId);fb.classList.add("drag");
     const mv=ev=>{const k=isD?"floatPosD":"floatPos";G[k]={x:clamp(ev.clientX-dx-cr.left,0,cr.width-fb.offsetWidth),y:clamp(ev.clientY-dy-cr.top,0,cr.height-fb.offsetHeight)};placeFloat(p,fb,isD)},up=()=>{fb.classList.remove("drag");fb.removeEventListener("pointermove",mv);fb.removeEventListener("pointerup",up);save()};fb.addEventListener("pointermove",mv);fb.addEventListener("pointerup",up)});
 }
   if(fb.dataset.key!==key){fb.dataset.key=key;
     if(showDraft)fb.innerHTML=FB_GRIP+'<span class="draftTxt num"></span><button class="btn sm solid" data-a="place">Place</button><button class="btn sm" data-a="cancel">Cancel</button>';
-    else{const s=selected,lk=!!s.locked,T=s.type,FILL=["rect","ellipse","pitch","channel"].includes(T),TXT=!["long","short","fib","fibext","brush","path"].includes(T),NOLINE=["text","callout","pnote","arrowup","arrowdn"].includes(T);
+    else if(showTool)fb.innerHTML=FB_GRIP+FB_I('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4z"/><path d="M4 13h7v7H6a2 2 0 0 1-2-2zM15 13h5v5a2 2 0 0 1-2 2h-3z"/>',"Templates",'data-a="ttpl" aria-haspopup="true"');
+    else{const s=selected,lk=!!s.locked,T=s.type,FILL=["rect","ellipse","pitch","channel"].includes(T),TXT=!["long","short","fib","fibext","brush","path","gann"].includes(T),NOLINE=["text","callout","pnote","arrowup","arrowdn"].includes(T);
       fb.innerHTML=FB_GRIP+FB_I('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4z"/><path d="M4 13h7v7H6a2 2 0 0 1-2-2zM15 13h5v5a2 2 0 0 1-2 2h-3z"/>',"Templates",'data-a="tpl" aria-haspopup="true"')+
       fbCol('data-a="color"','<path d="M4 17.5 15.5 6l2.5 2.5L6.5 20H4z"/><path d="m14 7.5 2.5 2.5"/>',s.color||css("--info"),NOLINE?"Color":"Line color",s.op)+
       (FILL?fbCol('data-a="fill"','<path d="m5 11 6-6 7 7-6 6z"/><path d="M8 3l3 2M19.5 14.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/>',s.fill||s.color||css("--info"),"Background color",s.fop??.13):"")+
@@ -1705,7 +1716,7 @@ function positionFloat(p){
       else if(b.dataset.a==="fill"){const d=selected;colorPop(b,{color:d.fill||d.color||css("--info"),op:Math.min(1,(d.fop??.13)/.6),opacity:true,label:"Background color"},(c,op)=>{d.fill=c;d.fop=+(op*.6).toFixed(3);d.nofill=false;markDirty();const sp=b.querySelector(".fbbar");if(sp)sp.style.background=c},()=>save())}
       else if(b.dataset.a==="tcolor"){const d=selected;colorPop(b,{color:d.tcolor||d.color||css("--info"),op:1,opacity:false,label:"Text color"},c=>{d.tcolor=c;markDirty();const sp=b.querySelector(".fbbar");if(sp)sp.style.background=c},()=>save())}
       else if(b.dataset.a==="more")drawMorePop(b,p,selected);
-      else if(b.dataset.a==="vis")visPop(b,selected,p);else if(b.dataset.a==="tpl")tplPop(b,selected);
+      else if(b.dataset.a==="vis")visPop(b,selected,p);else if(b.dataset.a==="tpl")tplPop(b,selected);else if(b.dataset.a==="ttpl")toolTplPop(b,tool);
       else if(b.dataset.a==="settings")shapeSettings(selected,p);
       else if(b.dataset.a==="del")deleteSelected();else if(b.dataset.a==="edit")editText(p,selected);else if(b.dataset.a==="clone")cloneSelected();
       else if(b.dataset.a==="lock"){selected.locked=!selected.locked;save();positionFloat(p)}
@@ -2120,7 +2131,7 @@ function railUI(){
   $("rail").innerHTML=h;
   $("rail").querySelectorAll("[data-t]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===tool)));
 }
-function setTool(t){tool=t;const def=TOOLDEF[t];if(def&&def.g)lastTool[def.g]=t;railUI();favUI();markDirty();if(t!=="cursor"&&selectMode)exitSelect(true)}
+function setTool(t){tool=t;const def=TOOLDEF[t];if(def&&def.g)lastTool[def.g]=t;railUI();favUI();markDirty();if(typeof panes!=="undefined")panes.forEach(positionFloat);if(t!=="cursor"&&selectMode)exitSelect(true)}
 function bindRail(){
   $("rail").onclick=e=>{
     const more=e.target.closest("[data-more]");if(more){openFlyout(more.dataset.more,more);return}
@@ -2195,30 +2206,33 @@ function cbtn(attr,color,label,op){return'<button class="cbtn" '+attr+' aria-lab
 // ================= drawing visibility by timeframe =================
 const UNITS=[["m","Minutes"],["h","Hours"],["D","Days"],["W","Weeks"],["M","Months"]];
 function unitOfSec(s){return s<3600?"m":s<86400?"h":s<604800?"D":s<2419200?"W":"M"}
-function visOK(d,sec){const v=d.vis;if(!v)return true;if(v.lo&&sec<v.lo)return false;if(v.hi&&sec>v.hi)return false;return!v.units||v.units[unitOfSec(sec)]!==false}
-function visLabel(d){const v=d.vis;if(!v)return"All timeframes";const tf=x=>TF_LIST.find(t=>parseTf(t).sec===x)||(x/60)+"m";
+const VIS_U=[["m","Minutes",1,59,60],["h","Hours",1,24,3600],["D","Days",1,366,86400],["W","Weeks",1,52,604800],["M","Months",1,12,2592000]];
+function visU(d){const v=d.vis,U={};VIS_U.forEach(([k,,mn,mx,us])=>{let r={on:true,lo:mn,hi:mx};if(v&&v.u){if(v.u[k])r=Object.assign(r,v.u[k])}else if(v){if(v.units&&v.units[k]===false)r.on=false;if(v.lo){if(v.lo>mx*us)r.on=false;else r.lo=clamp(Math.ceil(v.lo/us),mn,mx)}if(v.hi){if(v.hi<mn*us)r.on=false;else r.hi=clamp(Math.floor(v.hi/us),mn,mx)}if(r.lo>r.hi)r.on=false}U[k]=r});return U}
+function setVisU(d,U){if(VIS_U.every(([k,,mn,mx])=>U[k].on&&U[k].lo===mn&&U[k].hi===mx))delete d.vis;else d.vis={u:U}}
+function visQuick(d,p,q){if(q==="all"){delete d.vis;return}const sec=tfSec(p),k=unitOfSec(sec),ki=VIS_U.findIndex(x=>x[0]===k),n=Math.round(sec/VIS_U[ki][4]),U={};
+  VIS_U.forEach(([u,,mn,mx],i)=>{const r=U[u]={on:true,lo:mn,hi:mx};if(q==="only"){if(i!==ki)r.on=false;else{r.lo=n;r.hi=n}}else if(q==="up"){if(i<ki)r.on=false;else if(i===ki)r.lo=n}else if(q==="down"){if(i>ki)r.on=false;else if(i===ki)r.hi=n}});d.vis={u:U}}
+function visPaneHTML(d){const U=visU(d);return'<div class="vgrid">'+VIS_U.map(([k,l,mn,mx])=>{const r=U[k],a=' min="'+mn+'" max="'+mx+'"';return'<label class="toggle"><input type="checkbox" data-vu="'+k+'"'+(r.on?" checked":"")+"> "+l+'</label><input type="number" class="vnum" data-vlo="'+k+'"'+a+' value="'+r.lo+'" aria-label="'+l+' from"><span class="dual"><input type="range" data-vlo="'+k+'"'+a+' value="'+r.lo+'" aria-label="'+l+' from"><input type="range" data-vhi="'+k+'"'+a+' value="'+r.hi+'" aria-label="'+l+' to"></span><input type="number" class="vnum" data-vhi="'+k+'"'+a+' value="'+r.hi+'" aria-label="'+l+' to">'}).join("")+'</div><label class="toggle"><input type="checkbox" data-vhide'+(d.hidden?" checked":"")+"> Hide this drawing</label>"}
+function bindVis(root,d,upd){root.addEventListener("input",e=>{const t=e.target;if(t.dataset.vhide!=null){d.hidden=t.checked;upd();return}const k=t.dataset.vu||t.dataset.vlo||t.dataset.vhi;if(!k)return;const U=visU(d),r=U[k],row=VIS_U.find(x=>x[0]===k);if(!row)return;
+  if(t.dataset.vu)r.on=t.checked;else{if(t.value==="")return;let v=Math.round(+t.value);if(!isFinite(v))return;v=clamp(v,row[2],row[3]);if(t.dataset.vlo!=null){r.lo=v;if(r.hi<v)r.hi=v}else{r.hi=v;if(r.lo>v)r.lo=v}r.on=true;const cb=root.querySelector('[data-vu="'+k+'"]');if(cb)cb.checked=true}
+  root.querySelectorAll('[data-vlo="'+k+'"]').forEach(x=>{if(x!==t)x.value=r.lo});root.querySelectorAll('[data-vhi="'+k+'"]').forEach(x=>{if(x!==t)x.value=r.hi});setVisU(d,U);upd()})}
+// bar numbers for the Coordinates tab (TradingView counts bars from the first loaded bar)
+function barArr(p){return(p.A&&p.A.agg&&p.A.agg.length?p.A.agg:p.view)||[]}
+function barOfT(p,t){const a=barArr(p),n=a.length;if(!n)return 0;const last=a[n-1].time;if(t>last)return n-1+Math.round((t-last)/tfSec(p));return Math.max(0,lastLE(a,t,"time"))}
+function tOfBar(p,b){const a=barArr(p),n=a.length;if(!n)return null;b=Math.max(0,Math.round(b));return b<n?a[b].time:a[n-1].time+(b-n+1)*tfSec(p)}
+function coordsHTML(d,p,ds){const pts=[["p1","#1"]].concat(d.p2&&!d.pts?[["p2","#2"]]:[]);return pts.map(([k,l])=>'<div class="frow"><span>'+l+' (price, bar)</span><span class="inl"><input type="number" step="'+ds.tick+'" data-pp="'+k+'" value="'+d[k].p.toFixed(ds.dec)+'" aria-label="'+l+' price" style="width:120px"><input type="number" step="1" min="0" data-pb="'+k+'" value="'+barOfT(p,d[k].t)+'" aria-label="'+l+' bar" style="width:90px"></span></div>').join("")}
+function bindCoords(root,d,p,upd){root.addEventListener("input",e=>{const el=e.target;if(el.dataset.pp&&el.value!==""){const v=+el.value;if(isFinite(v)){d[el.dataset.pp].p=v;if(el.dataset.pp==="p1"&&(d.type==="long"||d.type==="short")&&d.p2)d.p2.p=v;upd()}}
+  if(el.dataset.pb&&el.value!==""){const v=+el.value;if(isFinite(v)&&v>=0){const t=tOfBar(p,v);if(t!=null){d[el.dataset.pb].t=t;upd()}}}})}
+function bindTabs(dl){dl.querySelectorAll("[data-gt]").forEach(b=>b.onclick=()=>{dl.querySelectorAll("[data-gt]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));dl.querySelectorAll("[data-gp]").forEach(x=>x.hidden=x.dataset.gp!==b.dataset.gt)})}
+const TABS3='<div class="seg stabs" role="tablist"><button data-gt="style" aria-pressed="true">Style</button><button data-gt="coords" aria-pressed="false">Coordinates</button><button data-gt="vis" aria-pressed="false">Visibility</button></div>';
+function visOK(d,sec){const v=d.vis;if(!v)return true;if(v.u){const k=unitOfSec(sec),r=v.u[k],row=VIS_U.find(x=>x[0]===k);if(!r||!row)return true;if(r.on===false)return false;const n=Math.round(sec/row[4]);return n>=(r.lo||row[2])&&n<=(r.hi||row[3])}if(v.lo&&sec<v.lo)return false;if(v.hi&&sec>v.hi)return false;return!v.units||v.units[unitOfSec(sec)]!==false}
+function visLabel(d){const v=d.vis;if(!v)return"All timeframes";if(v.u){const U=visU(d),on=VIS_U.filter(x=>U[x[0]].on);if(!on.length)return"No timeframes";return on.map(([k,l,mn,mx])=>{const r=U[k];return r.lo===mn&&r.hi===mx?l:l+" "+r.lo+(r.hi!==r.lo?"–"+r.hi:"")}).join(", ")}const tf=x=>TF_LIST.find(t=>parseTf(t).sec===x)||(x/60)+"m";
   const off=v.units?UNITS.filter(u=>v.units[u[0]]===false).map(u=>u[1].toLowerCase()):[];
   let s=v.lo&&v.hi?(v.lo===v.hi?tf(v.lo)+" only":tf(v.lo)+" to "+tf(v.hi)):v.lo?tf(v.lo)+" and higher":v.hi?tf(v.hi)+" and lower":"All timeframes";
   if(off.length)s+=" · not "+off.join(", ");return s}
 function visPop(anchor,d,p){
-  const sec=tfSec(p),cur=cfg(p).tf,v=d.vis||{},opts=TF_LIST.slice();if(!opts.includes(cur))opts.push(cur);opts.sort((a,b)=>parseTf(a).sec-parseTf(b).sec);
-  const sel=(k,val)=>'<select data-v="'+k+'" aria-label="'+(k==="lo"?"From":"To")+'"><option value="">'+(k==="lo"?"Lowest":"Highest")+"</option>"+opts.map(t=>{const s=parseTf(t).sec;return'<option value="'+s+'"'+(val===s?" selected":"")+">"+t+"</option>"}).join("")+"</select>";
-  const el=openPop(anchor,"vpop",'<h5>Show this drawing on</h5><div class="vq">'+
-    [["all","All timeframes"],["only",cur+" only"],["up",cur+" and higher"],["down",cur+" and lower"]].map(([k,l])=>'<button class="btn sm" data-q="'+k+'">'+esc(l)+"</button>").join("")+
-    '</div><div class="frow"><span>Range</span><span class="inl">'+sel("lo",v.lo||0)+"<span class=muted>to</span>"+sel("hi",v.hi||0)+'</span></div><div class="vunits">'+
-    UNITS.map(([k,l])=>'<label class="toggle"><input type="checkbox" data-u="'+k+'"'+(!v.units||v.units[k]!==false?" checked":"")+"> "+l+"</label>").join("")+
-    '</div><p class="muted vnow" style="margin:0;font-size:12px"></p>',()=>save());
-  if(!el)return;el.setAttribute("aria-label","Drawing visibility");
-  const refresh=()=>{el.querySelector(".vnow").textContent="Now: "+visLabel(d);el.querySelector('[data-v="lo"]').value=d.vis&&d.vis.lo?d.vis.lo:"";el.querySelector('[data-v="hi"]').value=d.vis&&d.vis.hi?d.vis.hi:"";
-    el.querySelectorAll("[data-u]").forEach(c=>c.checked=!d.vis||!d.vis.units||d.vis.units[c.dataset.u]!==false);markDirty();panes.forEach(positionFloat)};
-  const norm=()=>{const x=d.vis;if(!x)return;if(x.units&&UNITS.every(u=>x.units[u[0]]!==false))delete x.units;if(!x.lo&&!x.hi&&!x.units)delete d.vis};
-  el.addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;const q=b.dataset.q;
-    d.vis=q==="all"?undefined:q==="only"?{lo:sec,hi:sec}:q==="up"?{lo:sec}:{hi:sec};if(!d.vis)delete d.vis;refresh()});
-  el.addEventListener("change",e=>{const t=e.target;d.vis=d.vis||{};
-    if(t.dataset.v){const n=+t.value||0;if(n)d.vis[t.dataset.v]=n;else delete d.vis[t.dataset.v];if(d.vis.lo&&d.vis.hi&&d.vis.lo>d.vis.hi){const k=t.dataset.v==="lo"?"hi":"lo";d.vis[k]=n}}
-    if(t.dataset.u){d.vis.units=d.vis.units||{};d.vis.units[t.dataset.u]=t.checked}
-    norm();refresh()});
-  refresh();
+  const el=openPop(anchor,"campop cmenu vispop",[["up","Current interval and above"],["down","Current interval and below"],["only","Current interval only"],["all","All intervals"]].map(([k,l])=>'<button class="mi" data-vq="'+k+'"><b>'+l+"</b></button>").join("")+'<hr class="mihr"><button class="mi" data-vq="custom"><b>Custom…</b></button>');
+  if(!el)return;el.setAttribute("aria-label","Visibility on intervals");
+  el.addEventListener("click",e=>{const b=e.target.closest("[data-vq]");if(!b)return;const q=b.dataset.vq;closePop();if(q==="custom"){drawSettings(d,p);const t=document.querySelector('#dialog [data-gt="vis"]');if(t)t.click();return}visQuick(d,p,q);markDirty();panes.forEach(positionFloat);save()});
 }
 
 // ================= time format =================
@@ -2560,11 +2574,11 @@ function drawFib(p,g,d,ds,x1,y1,x2,y2,pw,col){
   if(F.fill)for(let k=0;k<lv.length-1;k++){const ya=yOf(p,a+(b-a)*lv[k].v),yb=yOf(p,a+(b-a)*lv[k+1].v);if(ya==null||yb==null)continue;g.fillStyle=hexA(F.one?col:lv[k].c,F.fop??0.08);g.fillRect(L,Math.min(ya,yb),R-L,Math.abs(yb-ya))}
   g.font="600 11px "+FN;
   lv.forEach(l=>{const pr=a+(b-a)*l.v,y=yOf(p,pr);if(y==null)return;const c=F.one?col:l.c;g.strokeStyle=c;g.lineWidth=F.lw||1;g.beginPath();g.moveTo(L,Math.round(y)+.5);g.lineTo(R,Math.round(y)+.5);g.stroke();
-    const t=(F.pct?(+(l.v*100).toFixed(1))+"%":String(l.v))+(F.prices?" ("+pr.toFixed(ds.dec)+")":"");g.fillStyle=c;
+    const t=(F.pct?(+(l.v*100).toFixed(1))+"%":String(l.v))+(F.prices?" ("+(+pr).toLocaleString("en-US",{minimumFractionDigits:ds.dec,maximumFractionDigits:ds.dec})+")":"");g.fillStyle=c;
     g.textBaseline="middle";if(F.lpos==="right"){if(F.extR){g.textAlign="right";g.fillText(t,R-6,y-8)}else{g.textAlign="left";g.fillText(t,R+8,y)}}else if(F.lpos==="center"){g.textBaseline="bottom";g.textAlign="center";g.fillText(t,(L+R)/2,y-3)}else{if(F.extL||L<40){g.textAlign="left";g.fillText(t,L+6,y-8)}else{g.textAlign="right";g.fillText(t,L-8,y)}}g.textAlign="left";g.textBaseline="alphabetic"});
   if(F.trend){g.strokeStyle=col;g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
 }
-function fibSettings(d){
+function fibSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),origD=JSON.stringify({p1:d.p1,p2:d.p2,vis:d.vis,hidden:!!d.hidden});
   const F=fibCfg(d),orig=JSON.stringify(F);
   const row=(l,i)=>'<div class="fibrow"><input type="checkbox" data-fon="'+i+'"'+(l.on?" checked":"")+' aria-label="Show level"><input type="number" step="0.001" data-fv="'+i+'" value="'+l.v+'" aria-label="Level value">'+cbtn('data-fc="'+i+'"',l.c,"Level color")+'<button class="btn icon sm ghost" data-fdel="'+i+'" aria-label="Remove level">✕</button></div>';
   const tg=(k,l)=>'<label class="toggle"><input type="checkbox" data-fk="'+k+'"'+(F[k]?" checked":"")+"> "+l+"</label>";
@@ -2573,8 +2587,8 @@ function fibSettings(d){
     '<div class="frow"><label for="fibLp">Labels</label><select id="fibLp" data-fs="lpos"><option value="left"'+(!F.lpos||F.lpos==="left"?" selected":"")+'>Left</option><option value="center"'+(F.lpos==="center"?" selected":"")+'>Center</option><option value="right"'+(F.lpos==="right"?" selected":"")+'>Right</option></select></div>'+
     '<div class="frow"><label for="fibLw">Line width</label><select id="fibLw" data-fs="lw">'+[1,1.5,2,3].map(w=>'<option value="'+w+'"'+((F.lw||1)==w?" selected":"")+">"+w+"px</option>").join("")+"</select></div>"+
     '<div class="frow"><label for="fibOp">Background opacity</label><input type="range" id="fibOp" min="0" max="40" step="2" data-fs="fop" value="'+Math.round((F.fop??0.08)*100)+'"></div>'};
-  modal('<h3>Fibonacci settings<button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div id="fibBody" class="fibbody"></div><div class="inl" style="flex-wrap:wrap"><button class="btn solid" id="fibDone">Done</button><button class="btn" id="fibDef">Save as default</button><button class="btn ghost" id="fibReset">Reset</button><button class="btn ghost" id="fibCancel">Cancel</button></div>');
-  render();const upd=()=>{markDirty();save()},body=$("fibBody");
+  modal('<h3>Fib retracement<button class="btn icon sm" data-close aria-label="Close">✕</button></h3>'+TABS3+'<div data-gp="style" class="gpane"><div id="fibBody" class="fibbody"></div></div><div data-gp="coords" class="gpane" hidden>'+coordsHTML(d,p,ds)+'</div><div data-gp="vis" class="gpane" hidden>'+visPaneHTML(d)+'</div><div class="inl" style="flex-wrap:wrap"><button class="btn solid" id="fibDone">Done</button><button class="btn" id="fibDef">Save as default</button><button class="btn ghost" id="fibReset">Reset</button><button class="btn ghost" id="fibCancel">Cancel</button></div>');
+  render();const upd=()=>{markDirty();save()},body=$("fibBody"),dlg=$("dialog");bindTabs(dlg);const upd2=()=>{markDirty();panes.forEach(positionFloat)};bindCoords(dlg,d,p,upd2);bindVis(dlg,d,upd2);
   body.addEventListener("change",e=>{const t=e.target;if(t.dataset.fon!=null)F.levels[+t.dataset.fon].on=t.checked;else if(t.dataset.fv!=null){const v=parseFloat(t.value);if(isFinite(v))F.levels[+t.dataset.fv].v=v}
     else if(t.dataset.fk)F[t.dataset.fk]=t.checked;else if(t.dataset.fs){F[t.dataset.fs]=t.dataset.fs==="lpos"?t.value:t.dataset.fs==="fop"?+t.value/100:+t.value}upd()});
   body.addEventListener("input",e=>{if(e.target.dataset.fs==="fop"){F.fop=+e.target.value/100;markDirty()}});
@@ -2582,9 +2596,9 @@ function fibSettings(d){
     if(b.id==="fibAdd"){F.levels.push({v:1.414,c:"#2962ff",on:true});render();upd()}
     else if(b.dataset.fdel!=null){F.levels.splice(+b.dataset.fdel,1);render();upd()}
     else if(b.dataset.fc!=null){const i=+b.dataset.fc;colorPop(b,{color:F.levels[i].c,label:"Level color"},c=>{F.levels[i].c=c;b.querySelector("span").style.background=c;markDirty()},()=>save())}});
-  $("fibDone").onclick=closeModal;$("fibCancel").onclick=()=>{d.fib=JSON.parse(orig);upd();closeModal()};
+  $("fibDone").onclick=closeModal;$("fibCancel").onclick=()=>{d.fib=JSON.parse(orig);const o=JSON.parse(origD);d.p1=o.p1;d.p2=o.p2;if(o.vis)d.vis=o.vis;else delete d.vis;d.hidden=o.hidden;upd();closeModal();panes.forEach(positionFloat)};
   $("fibDef").onclick=()=>{G.fibDefault=JSON.parse(JSON.stringify(F));save();toast("New Fibonacci drawings will use these settings.")};
-  $("fibReset").onclick=()=>{const keep=G.fibDefault;G.fibDefault=null;d.fib=fibDefault();G.fibDefault=keep;closeModal();fibSettings(d);upd()};
+  $("fibReset").onclick=()=>{const keep=G.fibDefault;G.fibDefault=null;d.fib=fibDefault();G.fibDefault=keep;closeModal();fibSettings(d,p);upd()};
 }
 
 // ================= Long / short position (TradingView-style) =================
@@ -2636,11 +2650,11 @@ function lsSettings(d,p){
   $("lsDone").onclick=closeModal;$("lsCancel").onclick=()=>{const o=JSON.parse(orig);d.p1=o.p1;d.tp=o.tp;d.sl=o.sl;d.ls=o.ls;markDirty();save();closeModal()};
   $("lsDef").onclick=()=>{G.lsDefault={tpc:st.tpc,slc:st.slc,fop:st.fop,labels:st.labels};save();toast("New long and short tools will use this look.")};
 }
-function shapeSettings(d,p){if(d.type==="fib")fibSettings(d);else if(d.type==="long"||d.type==="short")lsSettings(d,p)}
+function shapeSettings(d,p){if(d.type==="fib")fibSettings(d,p);else if(d.type==="long"||d.type==="short")lsSettings(d,p)}
 
 // ================= remembered drawing styles =================
 function rememberStyle(d){if(!d||!d.type)return;G.toolStyle=G.toolStyle||{};G.toolStyle[d.type]={color:d.color,op:d.op??1,w:d.w||1.5,dash:d.dash||0};save()}
-function applyToolStyle(d){const s=(G.toolStyle||{})[d.type];if(s){if(s.color)d.color=s.color;d.op=s.op;d.w=s.w;d.dash=s.dash}if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault)}
+function applyToolStyle(d){const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(d,JSON.parse(JSON.stringify(tt)));const s=(G.toolStyle||{})[d.type];if(s){if(s.color)d.color=s.color;d.op=s.op;d.w=s.w;d.dash=s.dash}if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault)}
 
 // ================= Shift = straight lines =================
 const STRAIGHT=["trend","ray","ext","arrow","channel","fib","rect","ellipse"];
@@ -2902,7 +2916,7 @@ function sendToLedger(p,d,w){if(/^https?:$/.test(location.protocol)){const u=G.l
   try{const q=JSON.parse(localStorage.getItem(LEDGER_INBOX)||"[]");q.push(r);localStorage.setItem(LEDGER_INBOX,JSON.stringify(q.slice(-3)));ok=true}catch(e){}
   const txt=JSON.stringify(r);try{navigator.clipboard&&navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
   toast(r.dir+" "+r.instrument+" "+r.date+" "+r.time+" UTC · "+r.rr.toFixed(2)+"R"+(r.resultR!=null?" · result "+(r.resultR>0?"+":"")+r.resultR+"R":"")+(ok?". Switch to Edge Ledger to finish it (also copied, so Ctrl+V there works too).":". Copied. Press Ctrl+V in Edge Ledger."))}
-function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
+function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short","gann"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
 function saveTemplate(d){if(typeof saveTemplateUI==="function")return saveTemplateUI(d);toast("Templates are coming in the next update.")}
 
 // ================= Step 2: favorite timeframes, resizable split, multi-select =================
@@ -3054,7 +3068,50 @@ window.addEventListener("keydown",e=>{if(!mk)return;if(e.key==="Enter"||e.key===
 
 // ---- settings window for every drawing ----
 const _shapeSettings0=shapeSettings;
-shapeSettings=function(d,p){if(["fib","long","short"].includes(d.type))return _shapeSettings0(d,p);genericSettings(d,p)};
+shapeSettings=function(d,p){if(d.type==="gann")return gannSettings(d,p);if(["fib","long","short"].includes(d.type))return _shapeSettings0(d,p);genericSettings(d,p)};
+// ---- Gann box (TradingView-style) ----
+TOOLDEF.gann={n:"Gann box",g:"fib",i:'<rect x="3.5" y="3.5" width="17" height="17" rx="1"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/>'};
+(()=>{const x=GROUPS.find(q=>q[0]==="fib");if(x&&!x[2].includes("gann"))x[2].push("gann")})();
+const GANN_LV=[[0,"#787b86"],[0.25,"#ff9800"],[0.382,"#4caf50"],[0.5,"#089981"],[0.618,"#2196f3"],[0.75,"#2962ff"],[1,"#787b86"]];
+function gannDefault(){const D=G.gannDefault;if(D&&Array.isArray(D.price))return JSON.parse(JSON.stringify(D));const L=()=>GANN_LV.map(([v,c])=>({v,c,on:true}));return{price:L(),time:L(),one:false,bg:true,fop:0.1,lL:true,lR:true,lT:true,lB:true,rev:false,ang:false}}
+function gannCfg(d){if(!d.gann)d.gann=gannDefault();return d.gann}
+function gannGeo(p,d){const x1=xOf(p,d.p1.t),y1=yOf(p,d.p1.p),x2=xOf(p,d.p2.t),y2=yOf(p,d.p2.p);if(x1==null||x2==null||y1==null||y2==null)return null;return{x1,y1,x2,y2,L:Math.min(x1,x2),R:Math.max(x1,x2),T:Math.min(y1,y2),B:Math.max(y1,y2)}}
+XTOOL.gann={draw(p,g,d,pw,ph,ds,col){const o=gannGeo(p,d);if(!o)return[];const{x1,y1,x2,y2,L,R,T,B}=o,C=gannCfg(d),al=d.op??1;
+    const pa=C.rev?d.p2.p:d.p1.p,pb=C.rev?d.p1.p:d.p2.p,ta=C.rev?x2:x1,tb=C.rev?x1:x2,cc=l=>C.one?col:l.c;
+    const PL=C.price.filter(l=>l.on&&isFinite(l.v)).sort((a,b)=>a.v-b.v),TL=C.time.filter(l=>l.on&&isFinite(l.v)).sort((a,b)=>a.v-b.v),yv=v=>yOf(p,pa+(pb-pa)*v),xv=v=>ta+(tb-ta)*v;
+    g.setLineDash([]);
+    if(C.bg){for(let k=0;k<PL.length-1;k++){const ya=yv(PL[k].v),yb=yv(PL[k+1].v);if(ya==null||yb==null)continue;g.globalAlpha=al*(C.fop??.1);g.fillStyle=cc(PL[k]);g.fillRect(L,Math.min(ya,yb),R-L,Math.abs(yb-ya))}
+      for(let k=0;k<TL.length-1;k++){const xa=xv(TL[k].v),xb=xv(TL[k+1].v);g.globalAlpha=al*(C.fop??.1)*.6;g.fillStyle=cc(TL[k]);g.fillRect(Math.min(xa,xb),T,Math.abs(xb-xa),B-T)}g.globalAlpha=al}
+    const sel=selected&&selected.id===d.id;g.lineWidth=(d.w||1)+(sel?.5:0);
+    PL.forEach(l=>{const y=yv(l.v);if(y==null)return;g.strokeStyle=cc(l);g.beginPath();g.moveTo(L,Math.round(y)+.5);g.lineTo(R,Math.round(y)+.5);g.stroke()});
+    TL.forEach(l=>{const x=xv(l.v);g.strokeStyle=cc(l);g.beginPath();g.moveTo(Math.round(x)+.5,T);g.lineTo(Math.round(x)+.5,B);g.stroke()});
+    if(C.ang){g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.moveTo(x1,y2);g.lineTo(x2,y1);g.stroke();g.setLineDash([])}
+    g.font="600 11px "+FN;g.textBaseline="middle";
+    PL.forEach(l=>{const y=yv(l.v);if(y==null)return;g.fillStyle=cc(l);if(C.lL){g.textAlign="right";g.fillText(String(l.v),L-12,y)}if(C.lR){g.textAlign="left";g.fillText(String(l.v),R+12,y)}});
+    TL.forEach(l=>{const x=xv(l.v);g.fillStyle=cc(l);g.textAlign="center";if(C.lT)g.fillText(String(l.v),x,T-9);if(C.lB)g.fillText(String(l.v),x,B+10)});
+    g.textAlign="left";g.textBaseline="alphabetic";
+    return[[x1,y1,"p1"],[x2,y2,"p2"],[x1,y2,"c12"],[x2,y1,"c21"]]},
+  hit(p,d,x,y){const o=gannGeo(p,d);return!!o&&x>=o.L-4&&x<=o.R+4&&y>=o.T-4&&y<=o.B+4}};
+function gannSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),C=gannCfg(d),orig=JSON.stringify({gann:C,p1:d.p1,p2:d.p2,vis:d.vis,hidden:!!d.hidden});
+  const rows=(arr,key)=>arr.map((l,i)=>'<div class="fibrow"><input type="checkbox" data-gl="'+key+'" data-gi="'+i+'" data-gf="on"'+(l.on?" checked":"")+' aria-label="Show level"><input type="number" step="0.001" data-gl="'+key+'" data-gi="'+i+'" data-gf="v" value="'+l.v+'" aria-label="Level value">'+cbtn('data-gcl="'+key+'" data-gi="'+i+'"',l.c,"Level color")+"</div>").join("");
+  const tg=(k,l)=>'<label class="toggle"><input type="checkbox" data-gk="'+k+'"'+(C[k]?" checked":"")+"> "+l+"</label>";
+  modal('<h3>Gann box<button class="btn icon sm" data-close aria-label="Close">✕</button></h3>'+TABS3+
+    '<div data-gp="style" class="gpane"><div class="gann2"><div><div class="sub">Price levels</div><div class="fibgrid">'+rows(C.price,"price")+'</div></div><div><div class="sub">Time levels</div><div class="fibgrid">'+rows(C.time,"time")+"</div></div></div>"+
+      '<div class="fibopts">'+tg("one","Use one color")+tg("bg","Background")+tg("rev","Reverse")+tg("ang","Angles")+'</div><div class="frow"><span>Labels</span><span class="inl">'+tg("lL","Left")+tg("lR","Right")+tg("lT","Top")+tg("lB","Bottom")+"</span></div>"+
+      '<div class="frow"><label for="gnOp">Background opacity</label><input type="range" id="gnOp" min="0" max="40" step="2" data-gk="fop" value="'+Math.round((C.fop??.1)*100)+'"></div></div>'+
+    '<div data-gp="coords" class="gpane" hidden>'+coordsHTML(d,p,ds)+'</div><div data-gp="vis" class="gpane" hidden>'+visPaneHTML(d)+"</div>"+
+    '<div class="inl" style="justify-content:space-between;margin-top:6px"><button class="btn" id="gnDef">Save as default</button><span class="inl"><button class="btn" id="gnCancel">Cancel</button><button class="btn solid" id="gnOk">OK</button></span></div>');
+  const dl=$("dialog"),upd=()=>{markDirty();panes.forEach(positionFloat)};bindTabs(dl);bindCoords(dl,d,p,upd);bindVis(dl,d,upd);
+  dl.addEventListener("input",e=>{const t=e.target;if(t.dataset.gl){const l=C[t.dataset.gl][+t.dataset.gi];if(t.dataset.gf==="on")l.on=t.checked;else{const v=parseFloat(t.value);if(isFinite(v))l.v=v}upd()}
+    else if(t.dataset.gk){C[t.dataset.gk]=t.dataset.gk==="fop"?+t.value/100:t.checked;upd()}});
+  dl.querySelectorAll("[data-gcl]").forEach(b=>b.onclick=()=>{const l=C[b.dataset.gcl][+b.dataset.gi];colorPop(b,{color:l.c,label:"Level color"},c=>{l.c=c;const sp=b.querySelector("span");if(sp)sp.style.background=c;upd()})});
+  $("gnDef").onclick=()=>{G.gannDefault=JSON.parse(JSON.stringify(C));save();toast("New Gann boxes will use these settings.")};
+  $("gnCancel").onclick=()=>{const o=JSON.parse(orig);d.gann=o.gann;d.p1=o.p1;d.p2=o.p2;if(o.vis)d.vis=o.vis;else delete d.vis;d.hidden=o.hidden;closeModal();upd();save()};
+  $("gnOk").onclick=()=>{closeModal();upd();save()}}
+// templates button on the collapsed floating bar (a drawing tool is picked, nothing selected)
+function toolTplPop(anchor,T){const L=((G.drawTemplates||{})[T]||[]),cur=(G.toolTpl||{})[T],nm=(TOOLDEF[T]||{}).n||"drawing";
+  const el=openPop(anchor,"campop cmenu tplpop",'<button class="mi" data-tt="def"><b>Apply default drawing template</b></button>'+(L.length?'<hr class="mihr">'+L.map((t,i)=>'<button class="mi" data-tt="'+i+'"><b>'+(cur&&JSON.stringify(cur)===JSON.stringify(t.s)?"✓ ":"")+esc(t.name)+"</b></button>").join(""):'<p class="muted tplnone">No saved templates for '+esc(nm.toLowerCase())+" yet.</p>"));if(!el)return;el.setAttribute("aria-label","Templates for the next drawing");
+  el.addEventListener("click",e=>{const b=e.target.closest("[data-tt]");if(!b)return;closePop();G.toolTpl=G.toolTpl||{};if(b.dataset.tt==="def"){delete G.toolTpl[T];toast("Next "+nm.toLowerCase()+" uses the default style.")}else{const t=L[+b.dataset.tt];if(t){G.toolTpl[T]=JSON.parse(JSON.stringify(t.s));toast("Next "+nm.toLowerCase()+"s use “"+t.name+"”.")}}save()})}
 const STYLE_KEYS=["color","op","w","dash","fill","fop","nofill","midc","middash","ital","mid","extL","extR","tv","th","stats","tsize","tcolor","bold","arrowEnd"];
 function genericSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),orig=JSON.stringify(d),T=d.type,name=(TOOLDEF[T]||{}).n||"Drawing";
   const lineish=["trend","arrow","ray","ext"].includes(T),fillable=["rect","ellipse","pitch"].includes(T),noLine=["text","callout","pnote","arrowup","arrowdn"].includes(T);
@@ -3076,8 +3133,8 @@ function genericSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),orig=
       '<button type="button" class="btn icon sm tbtnb" data-tk="bold" aria-pressed="'+!!d.bold+'" aria-label="Bold"><b>B</b></button><button type="button" class="btn icon sm tbtnb" data-tk="ital" aria-pressed="'+!!d.ital+'" aria-label="Italic"><i style="font-family:serif">I</i></button></div>'+
       '<textarea data-k="text" rows="3" placeholder="Add text" style="width:100%">'+esc(d.text||"")+'</textarea>'+
       (["rect","hline","hray","trend","arrow","ray","ext"].includes(T)?'<div class="frow"><span>Text alignment</span><span class="inl"><select data-k="tv" aria-label="Vertical text position">'+[["top","Top"],["middle","Middle"],["bottom","Bottom"]].map(([v,n])=>'<option value="'+v+'"'+((d.tv||"top")===v?" selected":"")+">"+n+"</option>").join("")+'</select><select data-k="th" aria-label="Horizontal text position">'+[["left","Left"],["center","Center"],["right","Right"]].map(([v,n])=>'<option value="'+v+'"'+((d.th||(T==="hline"||T==="hray"?"left":"center"))===v?" selected":"")+">"+n+"</option>").join("")+"</select></span></div>":"")+"</div>"+
-    '<div data-gp="coords" class="gpane" hidden>'+pts.map(([k,l])=>'<div class="frow"><span>'+l+'</span><span class="inl"><input type="number" step="'+ds.tick+'" data-pp="'+k+'" value="'+d[k].p.toFixed(ds.dec)+'" aria-label="'+l+' price" style="width:120px"><input type="datetime-local" data-pt="'+k+'" value="'+toLocal(d[k].t)+'" aria-label="'+l+' time"></span></div>').join("")+'<p class="muted" style="margin:0;font-size:12px">Times are in '+esc(G.tz)+".</p></div>"+
-    '<div data-gp="vis" class="gpane" hidden><p class="muted" style="margin:0;font-size:13px">Shown on: <b>'+esc(visLabel(d))+'</b></p><button class="btn sm" id="gsVis">Choose timeframes…</button><label class="toggle"><input type="checkbox" data-k="hidden"'+(d.hidden?" checked":"")+"> Hide this drawing</label></div>"+
+    '<div data-gp="coords" class="gpane" hidden>'+coordsHTML(d,p,ds)+"</div>"+
+    '<div data-gp="vis" class="gpane" hidden>'+visPaneHTML(d)+"</div>"+
     '<div class="inl" style="justify-content:space-between;margin-top:6px"><span class="inl"><select id="gsTpl" aria-label="Template"><option value="">Template…</option>'+tpl.map((x,i)=>'<option value="'+i+'">'+esc(x.name)+"</option>").join("")+'<option value="__save">Save as template…</option><option value="__default">Use as default for '+esc(name.toLowerCase())+"</option></select></span>"+
     '<span class="inl"><button class="btn" id="gsCancel">Cancel</button><button class="btn solid" id="gsOk">OK</button></span></div>');
   const dl=$("dialog"),upd=()=>{markDirty();panes.forEach(positionFloat)};
@@ -3085,15 +3142,13 @@ function genericSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),orig=
   dl.addEventListener("input",e=>{const el=e.target,k=el.dataset.k;
     if(el.dataset.ext!=null){const v=el.value;d.extL=v==="l"||v==="b";d.extR=v==="r"||v==="b";upd();return}
     if(k){d[k]=el.type==="checkbox"?(el.dataset.inv!=null?!el.checked:el.checked):k==="fop"?(+el.value)/100:["w","dash","tsize","middash"].includes(k)?+el.value:el.value;upd()}
-    if(el.dataset.pp){const v=+el.value;if(isFinite(v)){const k2=el.dataset.pp,dp=v-d[k2].p;d[k2].p=v;if(k2==="p1"&&(T==="long"||T==="short")){d.sl+=dp;d.tp+=dp}upd()}}
-    if(el.dataset.pt&&el.value){const k2=el.dataset.pt,t=fromLocal(el.value);if(isFinite(t)){d[k2].t=t;upd()}}});
+});bindCoords(dl,d,p,upd);bindVis(dl,d,upd);
   dl.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const k=b.dataset.c;colorPop(b,{color:d[k]||d.color||css("--info"),op:k==="color"?(d.op??1):1,opacity:k==="color",label:"Color"},(c,op)=>{d[k]=c;if(k==="color")d.op=op;const sp=b.querySelector("span");if(sp)sp.style.background=c;upd()})});
   dl.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{const k=b.dataset.tk;d[k]=!d[k];b.setAttribute("aria-pressed",String(!!d[k]));upd()});
-  $("gsVis").onclick=()=>visPop($("gsVis"),d,p);
   $("gsTpl").onchange=e=>{const v=e.target.value;e.target.value="";if(v==="__save")return saveTemplateUI(d,()=>genericSettings(d,p));if(v==="__default"){rememberStyle(d);G.toolStyle[T]=Object.assign(G.toolStyle[T]||{},pickStyle(d));save();return toast("New "+name.toLowerCase()+"s will use this style.")}const t=tpl[+v];if(t){applyTpl(d,t);closeModal();upd();genericSettings(d,p)}};
   $("gsCancel").onclick=()=>{const o=JSON.parse(orig);Object.keys(d).forEach(k=>{if(k[0]!=="_"&&!(k in o))delete d[k]});Object.assign(d,o);closeModal();upd()};
   $("gsOk").onclick=()=>{closeModal();rememberStyle(d);upd();save()}}
-function pickStyle(d){const s={};STYLE_KEYS.forEach(k=>{if(d[k]!==undefined)s[k]=d[k]});if(d.fib)s.fib=JSON.parse(JSON.stringify(d.fib));return s}
+function pickStyle(d){const s={};STYLE_KEYS.forEach(k=>{if(d[k]!==undefined)s[k]=d[k]});if(d.fib)s.fib=JSON.parse(JSON.stringify(d.fib));if(d.gann)s.gann=JSON.parse(JSON.stringify(d.gann));return s}
 function applyTpl(d,t){Object.assign(d,JSON.parse(JSON.stringify(t.s)));markDirty();save();panes.forEach(positionFloat)}
 function tplPop(anchor,d){const T=d.type,L=((G.drawTemplates||{})[T]||[]);
   const el=openPop(anchor,"campop cmenu tplpop",'<button class="mi" data-tp="save"><b>Save drawing template as…</b></button><button class="mi" data-tp="def"><b>Apply default drawing template</b></button>'+(L.length?'<hr class="mihr">'+L.map((t,i)=>'<div class="tplrow"><button class="mi" data-tp="a'+i+'"><b>'+esc(t.name)+'</b></button><button class="btn icon sm ghost" data-tpx="'+i+'" aria-label="Remove template '+esc(t.name)+'">✕</button></div>').join(""):'<p class="muted tplnone">No saved templates for this tool yet.</p>'));if(!el)return;el.setAttribute("aria-label","Drawing templates");
@@ -3489,7 +3544,7 @@ function setJumpRange(){const ds=activeDs();$("jumpDate").min=fmtDate(ds.times[0
 
 function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.innerHTML='<span><b>New here?</b> 1. Click <b>Select bar</b> (or <b>Random</b>) to pick a start candle · 2. Press <b>Play</b> (Space) · 3. Press <b>B</b> to buy or <b>S</b> to sell. Prices are simulated practice data until you import your own (More → Import).</span><button class="btn sm solid" id="tipOk">Got it</button>';t.hidden=false;$("tipOk").onclick=()=>{G.tipDone=true;t.hidden=true;save()}}
 // ================= persistence =================
-const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl"];
+const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl"];
 let saveT;
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(()=>{try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}},400)}
 function idb(){return new Promise(res=>{try{const r=indexedDB.open("replaydesk",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
