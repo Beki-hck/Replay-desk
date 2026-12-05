@@ -566,6 +566,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .dual input::-moz-range-track{background:none}
 .dual input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:var(--fg);border:2px solid var(--accent);cursor:pointer}
 .gann2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tvtext{position:absolute;z-index:9;margin:0;border:1px solid #2962ff;border-radius:0;background:transparent;outline:none;resize:none;overflow:hidden;box-sizing:border-box;word-break:break-word}
+.tvtext::placeholder{color:inherit;opacity:.55}
 </style>
 
 <div class="app">
@@ -1511,14 +1513,15 @@ function drawShape(p,g,d,pw,ph,ds){
     case"hline":g.beginPath();g.moveTo(0,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);label(g,d.p1.p.toFixed(ds.dec),pw-4,y1,col,"#0a0d13",true);hs.push([clamp(x1,8,pw-8),y1,"p1"]);break;
     case"vline":g.beginPath();g.moveTo(x1,0);g.lineTo(x1,ph);g.stroke();hs.push([x1,clamp(y1,8,ph-8),"p1"]);break;
     case"cross":g.beginPath();g.moveTo(x1,0);g.lineTo(x1,ph);g.moveTo(0,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);label(g,d.p1.p.toFixed(ds.dec),pw-4,y1,col,"#0a0d13",true);hs.push([x1,y1,"p1"]);break;
-    case"channel":{const off=d.off||0,y1o=yOf(p,d.p1.p+off),y2o=yOf(p,d.p2.p+off);if(y1o==null)break;g.fillStyle=hexA(col,.1);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineTo(x2,y2o);g.lineTo(x1,y1o);g.closePath();g.fill();
+    case"channel":{const off=d.off||0,y1o=yOf(p,d.p1.p+off),y2o=yOf(p,d.p2.p+off);if(y1o==null)break;g.fillStyle=hexA(d.fill||col,d.fop??.1);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineTo(x2,y2o);g.lineTo(x1,y1o);g.closePath();g.fill();
       g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.moveTo(x1,y1o);g.lineTo(x2,y2o);g.stroke();g.setLineDash([4,4]);g.lineWidth=1;g.beginPath();g.moveTo(x1,(y1+y1o)/2);g.lineTo(x2,(y2+y2o)/2);g.stroke();
       hs.push([x1,y1,"p1"],[x2,y2,"p2"],[(x1+x2)/2,(y1o+y2o)/2,"off"]);d._o=[x1,y1o,x2,y2o];break}
     case"rect":{const L2=d.extL?-2:L,R2=d.extR?pw+2:Rr;g.fillStyle=hexA(d.fill||col,d.fop??.13);if(!d.nofill)g.fillRect(L2,T,R2-L2,B-T);g.strokeRect(L2,T,R2-L2,B-T);}hs.push([x1,y1,"p1"],[x2,y2,"p2"],[x1,y2,"c12"],[x2,y1,"c21"],[(x1+x2)/2,y1,"Ey1"],[(x1+x2)/2,y2,"Ey2"],[x1,(y1+y2)/2,"Ex1"],[x2,(y1+y2)/2,"Ex2"]);break;
     case"ellipse":g.fillStyle=hexA(d.fill||col,d.fop??.13);g.beginPath();g.ellipse((L+Rr)/2,(T+B)/2,Math.max(1,(Rr-L)/2),Math.max(1,(B-T)/2),0,0,Math.PI*2);g.fill();g.stroke();hs.push([x1,y1,"p1"],[x2,y2,"p2"]);break;
     case"fib":drawFib(p,g,d,ds,x1,y1,x2,y2,pw,col);hs.push([x1,y1,"p1"],[x2,y2,"p2"],[x1,y2,"c12"],[x2,y1,"c21"]);break;
     case"long":case"short":drawLS(p,g,d,ds,x1,y1,x2,pw,sel,hs);break;
-    case"text":case"callout":{g.setLineDash([]);const fs=d.fs||13;g.font="600 "+fs+"px Manrope, system-ui, sans-serif";const lines=String(d.text||"Text").split("\n"),w=Math.max(...lines.map(l=>g.measureText(l).width))+16,h=lines.length*(fs+5)+10;
+    case"text":drawTextBox(p,g,d,x1,y1,col,sel,hs);break;
+    case"callout":{g.setLineDash([]);const fs=d.fs||13;g.font="600 "+fs+"px Manrope, system-ui, sans-serif";const lines=String(d.text||"Text").split("\n"),w=Math.max(...lines.map(l=>g.measureText(l).width))+16,h=lines.length*(fs+5)+10;
       let bx=x1,by=y1-h/2;if(d.type==="callout"){bx=x1+14;by=y1-h-14}
       g.fillStyle=hexA(col,d.type==="callout"?.92:.18);roundRect(g,bx,by,w,h,7);g.fill();g.strokeStyle=col;g.lineWidth=sel?1.5:1;g.stroke();
       if(d.type==="callout"){g.beginPath();g.moveTo(bx+6,by+h);g.lineTo(x1,y1);g.lineTo(bx+18,by+h);g.fillStyle=hexA(col,.92);g.fill()}
@@ -1528,7 +1531,7 @@ function drawShape(p,g,d,pw,ph,ds){
       g.strokeStyle=c2;g.lineWidth=sel?2:1.5;g.beginPath();g.moveTo(xa,0);g.lineTo(xa,ph);g.moveTo(xb,0);g.lineTo(xb,ph);g.stroke();
       const nb=Math.abs(barsBetween(p,x1,x2))+1,lt="✦ AI range · "+nb+" bars"+(d.ai?" · checked "+d.ai.score+"%":"");g.font="700 11px "+FN;const lw=g.measureText(lt).width+14;if(Rr-L>lw+4||sel){g.fillStyle=c2;roundRect(g,L+4,6,lw,20,6);g.fill();g.fillStyle="#fff";g.fillText(lt,L+11,16.5)}g.font="600 11px "+FN;
       hs.push([x1,ph/2,"p1"],[x2,ph/2,"p2"]);break}
-    case"prange":case"drange":case"measure":{const upm=d.p2.p>=d.p1.p,c2=d.type==="drange"?col:(upm?css("--info"):css("--down"));g.setLineDash([]);g.fillStyle=hexA(c2,.16);g.fillRect(L,T,Rr-L,B-T);
+    case"prange":case"drange":case"measure":{const upm=d.p2.p>=d.p1.p,c2=d.type==="drange"||d.color?col:(upm?css("--info"):css("--down"));g.setLineDash([]);g.fillStyle=hexA(c2,.16);g.fillRect(L,T,Rr-L,B-T);
       g.strokeStyle=c2;g.lineWidth=1.2;g.beginPath();if(d.type!=="drange"){g.moveTo((x1+x2)/2,y1);g.lineTo((x1+x2)/2,y2)}if(d.type!=="prange"){g.moveTo(x1,(y1+y2)/2);g.lineTo(x2,(y1+y2)/2)}g.stroke();
       if(d.type==="prange"){g.beginPath();g.moveTo(L,y1);g.lineTo(Rr,y1);g.moveTo(L,y2);g.lineTo(Rr,y2);g.stroke()}
       if(d.type==="drange"){g.beginPath();g.moveTo(x1,T);g.lineTo(x1,B);g.moveTo(x2,T);g.lineTo(x2,B);g.stroke()}
@@ -1624,6 +1627,7 @@ function attachPointer(p){
       else if(k==="Ey1")d.p1={t:d.p1.t,p:pr};else if(k==="Ey2")d.p2={t:d.p2.t,p:pr};else if(k==="Ex1")d.p1={t,p:d.p1.p};else if(k==="Ex2")d.p2={t,p:d.p2.p};
       else if(k==="off"){d.off=pr-linePriceAt(d,(d.p1.t+d.p2.t)/2)}
       else if(k==="tp"||k==="sl")d[k]=pr;
+      else if(k==="tw"){const x0=d._box?d._box.x:xOf(p,d.p1.t);if(x0!=null){d.tw=Math.max(40,Math.round(q.x-x0));d.wrap=true}}
       if(e.shiftKey&&(k==="p1"||k==="p2")&&d.type!=="long"&&d.type!=="short")straighten(p,d,k)}
     else if(act.mode==="move"){if(!act.moved){if(Math.hypot(q.x-act.sx,q.y-act.sy)<4)return;act.moved=true}
       const lgN=xToLg(p,q.x);if(lgN==null||act.lg0==null)return;const dl=act.free?lgN-act.lg0:Math.round(lgN-act.lg0),dp=pr-act.p0,mt=(l,t0)=>l==null?t0+dl*tfSec(p):lgToT(p,(act.free||!dl?l:Math.round(l))+dl);
@@ -1644,7 +1648,7 @@ function attachPointer(p){
     const t=tOf(p,q.x,!["measure","prange"].includes(type));let pr=pOf(p,q.y);if(pr==null)return;pr=snapP(p,q,pr);const ds=dsOf(p);
     const d={id:"d"+(G.nextId++),type,ds:ds.id,p1:{t,p:pr},color:["measure","prange"].includes(type)?null:type==="callout"?COLORS[0]:COLORS[1],w:1.5,dash:0};applyToolStyle(d);if(type==="airange")d.color="#a46bff";
     if(type==="long"||type==="short"){const dist=stopDist(ds,pr)||atrNow(ds)||pr*0.002,s=type==="long"?1:-1,rr=G.risk.tpUnit==="R"&&G.risk.tpVal>0?G.risk.tpVal:2;d.sl=pr-s*dist;d.tp=pr+s*dist*rr;const x2=lgToX(p,(xToLg(p,q.x)||0)+20);d.p2={t:x2!=null?tOf(p,x2,true):t+tfSec(p)*20,p:pr};pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
-    if(type==="text"||type==="callout"){d.text="";pushDrawing(d);doneTool();markDirty(p);editText(p,d);return}
+    if(type==="text"||type==="callout"){d.text="";if(type==="text"){if(d.tw==null)d.tw=260;if(d.wrap==null)d.wrap=true;if(d.tsize==null)d.tsize=14}pushDrawing(d);doneTool();markDirty(p);editText(p,d);return}
     if(ONE_CLICK.includes(type)){pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
     d.p2={t,p:pr};
     if(type==="measure"&&tool==="cursor"){p._temp=d;act={mode:"create",d,sx:q.x,sy:q.y,temp:1};lock(true);capture(e);return}
@@ -1661,11 +1665,54 @@ function doneTool(){if(!G.stay)setTool("cursor")}
 function markDirty(p){if(p)p.dirty=true;else panes.forEach(q=>q.dirty=true)}
 function pushDrawing(d){(G.drawings[d.ds]=G.drawings[d.ds]||[]).push(d)}
 function lsEdge(p,d,q){if(d.type!=="long"&&d.type!=="short"||!d.p2)return null;const xa=xOf(p,d.p1.t),xb=xOf(p,d.p2.t);if(xa==null||xb==null)return null;const L=Math.min(xa,xb),R=Math.max(xa,xb);if(q.x<L-5||q.x>R+5)return null;const yt=yOf(p,d.tp),ys=yOf(p,d.sl),y1=yOf(p,d.p1.p);if(yt!=null&&Math.abs(q.y-yt)<5)return"tp";if(ys!=null&&Math.abs(q.y-ys)<5)return"sl";if(Math.abs(q.x-xb)<5&&q.y>=Math.min(yt,ys)&&q.y<=Math.max(yt,ys))return"p2";return null}
-function handleCursor(d,k){if(/^Ey/.test(k))return"ns-resize";if(/^Ex/.test(k))return"ew-resize";if(k==="tp"||k==="sl"||k==="off")return"ns-resize";if((d.type==="long"||d.type==="short")&&k==="p2")return"ew-resize";if(d.type==="hline"||d.type==="hray")return"ns-resize";if(d.type==="vline")return"ew-resize";return"move"}
+function handleCursor(d,k){if(k==="tw")return"ew-resize";if(/^Ey/.test(k))return"ns-resize";if(/^Ex/.test(k))return"ew-resize";if(k==="tp"||k==="sl"||k==="off")return"ns-resize";if((d.type==="long"||d.type==="short")&&k==="p2")return"ew-resize";if(d.type==="hline"||d.type==="hray")return"ns-resize";if(d.type==="vline")return"ew-resize";return"move"}
 function select(d,dsId){selected=d?Object.assign(d,{ds:dsId||d.ds}):null;markDirty();panes.forEach(positionFloat)}
 function deleteSelected(){if(!selected)return;const l=G.drawings[selected.ds]||[];const i=l.indexOf(selected);if(i>=0)l.splice(i,1);selected=null;markDirty();panes.forEach(positionFloat);save()}
 function cloneSelected(){if(!selected)return;const p=panes.find(q=>dsOf(q).id===selected.ds)||activePane();const{_hs,_box,_o,...r}=selected;const c=JSON.parse(JSON.stringify(r));c.id="d"+(G.nextId++);c.p1.t=shiftBars(p,c.p1.t,6);if(c.p2)c.p2.t=shiftBars(p,c.p2.t,6);c.locked=false;pushDrawing(c);select(c,c.ds);save()}
-function editText(p,d){
+// ---- Text tool (TradingView-style: click, type on the chart, fixed width that wraps, right handle sets the width) ----
+const TEXTABLE=["rect","hline","hray","vline","trend","ray","ext","arrow","channel","ellipse"];
+const TXT_SIZES=[10,11,12,14,16,18,20,22,24,28,32,40];
+function txtSize(d){return d.tsize||d.fs||14}
+function txtFont(d){return(d.ital?"italic ":"")+(d.bold?"700 ":"500 ")+txtSize(d)+"px Manrope, system-ui, sans-serif"}
+function txtGeo(d){const fs=txtSize(d),lh=Math.round(fs*1.3),pad=Math.round(fs*.3)+2;return{fs,lh,pad}}
+function wrapLines(g,text,maxW){const out=[];String(text).split("\n").forEach(par=>{if(!isFinite(maxW)){out.push(par);return}let line="";par.split(/(\s+)/).forEach(tok=>{if(tok==="")return;const t2=line+tok;if(g.measureText(t2).width<=maxW||!line.trim()){if(g.measureText(t2).width>maxW&&!/^\s+$/.test(tok)){let cur=line;for(const ch of tok){if(g.measureText(cur+ch).width>maxW&&cur){out.push(cur);cur=ch}else cur+=ch}line=cur}else line=t2}else{out.push(line.replace(/\s+$/,""));line=/^\s+$/.test(tok)?"":tok}});out.push(line.replace(/\s+$/,""))});return out}
+function drawTextBox(p,g,d,x1,y1,col,sel,hs){const{lh,pad}=txtGeo(d);g.save();g.setLineDash([]);g.font=txtFont(d);
+  const wrap=d.wrap!==false&&d.tw>0,lines=wrapLines(g,d.text||"",wrap?d.tw-2*pad:Infinity),w=wrap?d.tw:Math.max(30,...lines.map(l=>g.measureText(l).width))+2*pad,h=Math.max(1,lines.length)*lh+2*pad,bx=x1,by=y1-lh/2-pad;
+  if(d.tbg){g.fillStyle=d.tbgc||hexA(col,.2);g.fillRect(bx,by,w,h)}
+  if(d.tbd){g.strokeStyle=d.tbdc||col;g.lineWidth=1;g.strokeRect(Math.round(bx)+.5,Math.round(by)+.5,Math.round(w),Math.round(h))}
+  if((sel||d._editing)&&!d.tbd){g.globalAlpha=1;g.strokeStyle="#2962ff";g.lineWidth=1;g.strokeRect(Math.round(bx)+.5,Math.round(by)+.5,Math.round(w),Math.round(h))}
+  if(!d._editing){g.globalAlpha=d.op??1;g.fillStyle=d.tcolor||col;g.textBaseline="middle";g.textAlign="left";lines.forEach((l,k)=>g.fillText(l,bx+pad,by+pad+lh*k+lh/2))}
+  g.restore();d._box={x:bx,y:by,w,h};if(sel||d._editing)hs.push([bx+w,by+h/2,"tw"])}
+function editTextBox(p,d){const ds=d.ds,{lh,pad}=txtGeo(d),x=xOf(p,d.p1.t),y=yOf(p,d.p1.p);if(x==null||y==null)return;
+  select(d,ds);d._editing=true;markDirty(p);
+  const box=document.createElement("textarea");box.className="tvtext";box.value=d.text||"";box.placeholder="Add text";box.spellcheck=false;
+  const wrap=d.wrap!==false&&d.tw>0;Object.assign(box.style,{left:x+"px",top:(y-lh/2-pad)+"px",font:txtFont(d),lineHeight:lh+"px",padding:pad+"px",color:d.tcolor||d.color||css("--info"),width:wrap?d.tw+"px":"60px",whiteSpace:wrap?"pre-wrap":"pre",height:(lh+2*pad)+"px"});
+  p.chartEl.appendChild(box);const fit=()=>{box.style.height="0px";box.style.height=Math.max(lh+2*pad,box.scrollHeight)+"px";if(!wrap){box.style.width="0px";box.style.width=Math.max(60,box.scrollWidth+2)+"px"}};fit();box.focus();box.setSelectionRange(box.value.length,box.value.length);
+  let fin=false;const done=()=>{if(fin||!box.isConnected)return;fin=true;d._editing=false;d.text=box.value.replace(/\s+$/,"");box.remove();if(!d.text){const l=G.drawings[d.ds]||[],i=l.indexOf(d);if(i>=0)l.splice(i,1);select(null)}else select(d,ds);markDirty(p);panes.forEach(positionFloat);save()};
+  box.addEventListener("input",fit);
+  box.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape"||(e.key==="Enter"&&(e.ctrlKey||e.metaKey))){e.preventDefault();done()}});
+  box.addEventListener("pointerdown",e=>e.stopPropagation());box.addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".floatbar,.pop,.campop"))return;done()},0));
+  d._done=done}
+function textSettings(d,p){p=p||activePane();const orig=JSON.stringify(d),tpl=((G.drawTemplates||{}).text||[]);
+  const ck=(k,l,on)=>'<label class="toggle"><input type="checkbox" data-k="'+k+'"'+(on?" checked":"")+"> "+l+"</label>";
+  modal('<h3>Text<button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="seg stabs" role="tablist"><button data-gt="text" aria-pressed="true">Text</button><button data-gt="vis" aria-pressed="false">Visibility</button></div>'+
+    '<div data-gp="text" class="gpane"><div class="inl txtbar">'+cbtn('data-c="tcolor"',d.tcolor||d.color||css("--info"),"Text color")+'<select data-k="tsize" aria-label="Font size">'+TXT_SIZES.map(n=>'<option'+(txtSize(d)==n?" selected":"")+">"+n+"</option>").join("")+"</select>"+
+      '<button type="button" class="btn icon sm tbtnb" data-tk="bold" aria-pressed="'+!!d.bold+'" aria-label="Bold"><b>B</b></button><button type="button" class="btn icon sm tbtnb" data-tk="ital" aria-pressed="'+!!d.ital+'" aria-label="Italic"><i style="font-family:serif">I</i></button></div>'+
+      '<textarea data-k="text" rows="6" placeholder="Add text" style="width:100%;height:140px">'+esc(d.text||"")+"</textarea>"+
+      '<div class="frow"><span>'+ck("tbg","Background",d.tbg)+"</span>"+cbtn('data-c="tbgc"',d.tbgc||hexA(d.color||"#2962ff",.2),"Background color")+"</div>"+
+      '<div class="frow"><span>'+ck("tbd","Border",d.tbd)+"</span>"+cbtn('data-c="tbdc"',d.tbdc||d.color||css("--info"),"Border color")+"</div>"+
+      ck("wrap","Text wrap",d.wrap!==false&&d.tw>0)+"</div>"+
+    '<div data-gp="vis" class="gpane" hidden>'+visPaneHTML(d)+"</div>"+
+    '<div class="inl" style="justify-content:space-between;margin-top:6px"><select id="txTpl" aria-label="Template"><option value="">Template…</option>'+tpl.map((x,i)=>'<option value="'+i+'">'+esc(x.name)+"</option>").join("")+'<option value="__save">Save as template…</option><option value="__default">Use as default for text</option></select>'+
+    '<span class="inl"><button class="btn" id="txCancel">Cancel</button><button class="btn solid" id="txOk">Ok</button></span></div>');
+  const dl=$("dialog"),upd=()=>{markDirty();panes.forEach(positionFloat)};bindTabs(dl);bindVis(dl,d,upd);
+  dl.addEventListener("input",e=>{const el=e.target,k=el.dataset.k;if(!k)return;if(k==="wrap"){d.wrap=el.checked;if(el.checked&&!(d.tw>0))d.tw=Math.max(120,Math.round((d._box&&d._box.w)||260))}else d[k]=el.type==="checkbox"?el.checked:k==="tsize"?+el.value:el.value;upd()});
+  dl.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const k=b.dataset.c;colorPop(b,{color:d[k]||d.color||css("--info"),op:1,opacity:k==="tbgc",label:"Color"},(c,op)=>{d[k]=op!=null&&op<1&&k==="tbgc"?hexA(c,op):c;if(k==="tbgc")d.tbg=true;if(k==="tbdc")d.tbd=true;const sp=b.querySelector("span");if(sp)sp.style.background=d[k];dl.querySelectorAll('[data-k="tbg"],[data-k="tbd"]').forEach(x=>x.checked=!!d[x.dataset.k]);upd()})});
+  dl.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{const k=b.dataset.tk;d[k]=!d[k];b.setAttribute("aria-pressed",String(!!d[k]));upd()});
+  $("txTpl").onchange=e=>{const v=e.target.value;e.target.value="";if(v==="__save")return saveTemplateUI(d,()=>textSettings(d,p));if(v==="__default"){G.toolStyle.text=Object.assign(G.toolStyle.text||{},pickStyle(d));save();return toast("New text will use this style.")}const t=tpl[+v];if(t){applyTpl(d,t);closeModal();upd();textSettings(d,p)}};
+  $("txCancel").onclick=()=>{const o=JSON.parse(orig);Object.keys(d).forEach(k=>{if(k[0]!=="_"&&!(k in o))delete d[k]});Object.assign(d,o);closeModal();upd()};
+  $("txOk").onclick=()=>{closeModal();if(!d.text){const l=G.drawings[d.ds]||[],i=l.indexOf(d);if(i>=0)l.splice(i,1);select(null)}upd();save()}}
+function editText(p,d){if(d.type==="text")return editTextBox(p,d);
   const box=document.createElement("textarea");box.className="textedit";box.value=d.text||"";box.placeholder="Type, then press Enter (Shift+Enter for a new line)";box.rows=2;box.style.minHeight="0";box.style.width="230px";
   const x=xOf(p,d.p1.t),y=yOf(p,d.p1.p);box.style.left=clamp(x,4,(p.pw||300)-240)+"px";box.style.top=clamp(y-20,4,(p.ph||300)-60)+"px";
   p.chartEl.appendChild(box);box.focus();
@@ -1691,28 +1738,29 @@ function positionFloat(p){
   let fb=p.el.querySelector(".floatbar");
   const ds=dsOf(p),showSel=!selectMode&&G.active===p.i&&selected&&selected.ds===ds.id&&(G.drawings[ds.id]||[]).includes(selected)&&visOK(selected,tfSec(p)),showDraft=!selectMode&&draft&&draft.ds===ds.id&&G.active===p.i,showTool=!showSel&&!showDraft&&!selectMode&&G.active===p.i&&tool!=="cursor"&&!!TOOLDEF[tool];
   if(!showSel&&!showDraft&&!showTool){if(fb)fb.remove();return}
-  const key=showDraft?"draft":showTool?"tool:"+tool:"sel:"+selected.id+":"+selected.w+":"+selected.dash+":"+!!selected.locked+":"+selected.type;
+  const key=showDraft?"draft":showTool?"tool:"+tool:"sel:"+selected.id+":"+selected.w+":"+selected.dash+":"+!!selected.locked+":"+selected.type+":"+selected.tsize;
   if(!fb){fb=document.createElement("div");fb.className="floatbar";p.chartEl.appendChild(fb);fb.addEventListener("pointerdown",e=>{e.stopPropagation();if(!e.target.closest("[data-grip]"))return;e.preventDefault();const isD=!!fb.querySelector(".draftTxt"),now=Date.now();if(now-(fb._gt||0)<350){fb._gt=0;G[isD?"floatPosD":"floatPos"]=null;placeFloat(p,fb,isD);save();return}fb._gt=now;const r0=fb.getBoundingClientRect(),cr=p.chartEl.getBoundingClientRect(),dx=e.clientX-r0.left,dy=e.clientY-r0.top;fb.setPointerCapture(e.pointerId);fb.classList.add("drag");
     const mv=ev=>{const k=isD?"floatPosD":"floatPos";G[k]={x:clamp(ev.clientX-dx-cr.left,0,cr.width-fb.offsetWidth),y:clamp(ev.clientY-dy-cr.top,0,cr.height-fb.offsetHeight)};placeFloat(p,fb,isD)},up=()=>{fb.classList.remove("drag");fb.removeEventListener("pointermove",mv);fb.removeEventListener("pointerup",up);save()};fb.addEventListener("pointermove",mv);fb.addEventListener("pointerup",up)});
 }
   if(fb.dataset.key!==key){fb.dataset.key=key;
     if(showDraft)fb.innerHTML=FB_GRIP+'<span class="draftTxt num"></span><button class="btn sm solid" data-a="place">Place</button><button class="btn sm" data-a="cancel">Cancel</button>';
     else if(showTool)fb.innerHTML=FB_GRIP+FB_I('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4z"/><path d="M4 13h7v7H6a2 2 0 0 1-2-2zM15 13h5v5a2 2 0 0 1-2 2h-3z"/>',"Templates",'data-a="ttpl" aria-haspopup="true"');
-    else{const s=selected,lk=!!s.locked,T=s.type,FILL=["rect","ellipse","pitch","channel"].includes(T),TXT=!["long","short","fib","fibext","brush","path","gann"].includes(T),NOLINE=["text","callout","pnote","arrowup","arrowdn"].includes(T);
+    else{const s=selected,lk=!!s.locked,T=s.type,FILL=["rect","ellipse","pitch","channel"].includes(T),TXT=TEXTABLE.includes(T),NOLINE=["text","callout","pnote","arrowup","arrowdn","long","short","prange","drange","measure","airange"].includes(T),NOCOL=["long","short","text"].includes(T);
       fb.innerHTML=FB_GRIP+FB_I('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4z"/><path d="M4 13h7v7H6a2 2 0 0 1-2-2zM15 13h5v5a2 2 0 0 1-2 2h-3z"/>',"Templates",'data-a="tpl" aria-haspopup="true"')+
-      fbCol('data-a="color"','<path d="M4 17.5 15.5 6l2.5 2.5L6.5 20H4z"/><path d="m14 7.5 2.5 2.5"/>',s.color||css("--info"),NOLINE?"Color":"Line color",s.op)+
+      (T==="text"?fbCol('data-a="tcolor"','<path d="M6 6V4h12v2M12 4v14M9 18h6"/>',s.tcolor||s.color||css("--info"),"Text color")+'<select data-a="fs" class="fbsel" aria-label="Font size">'+TXT_SIZES.map(n=>'<option value="'+n+'"'+(txtSize(s)==n?" selected":"")+">"+n+"</option>").join("")+"</select>":"")+
+      (NOCOL?"":fbCol('data-a="color"','<path d="M4 17.5 15.5 6l2.5 2.5L6.5 20H4z"/><path d="m14 7.5 2.5 2.5"/>',s.color||css("--info"),T==="fib"?"Trend line color":T==="gann"?"Color (all levels)":["callout","pnote","arrowup","arrowdn","prange","drange","measure","airange"].includes(T)?"Color":"Line color",s.op))+
       (FILL?fbCol('data-a="fill"','<path d="m5 11 6-6 7 7-6 6z"/><path d="M8 3l3 2M19.5 14.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/>',s.fill||s.color||css("--info"),"Background color",s.fop??.13):"")+
       (TXT&&!NOLINE?fbCol('data-a="tcolor"','<path d="M6 6V4h12v2M12 4v14M9 18h6"/>',s.tcolor||s.color||css("--info"),"Text color"):"")+
       (NOLINE?"":'<select data-a="w" class="fbsel" aria-label="Line width">'+[1,1.5,2,3,4].map(w=>'<option value="'+w+'"'+((s.w||1.5)==w?" selected":"")+">— "+w+"px</option>").join("")+"</select>"+
       '<select data-a="dash" class="fbsel" aria-label="Line style">'+["———","- - -","·····","— —"].map((n,k)=>'<option value="'+k+'"'+((s.dash||0)===k?" selected":"")+">"+n+"</option>").join("")+"</select>")+
-      (T==="long"||T==="short"?'<button class="btn sm solid" data-a="trade">Trade this</button>':"")+(T==="text"||T==="callout"?FB_I('<path d="M4 20h4L19 9l-4-4L4 16z"/>',"Edit text",'data-a="edit"'):"")+
+      (T==="long"||T==="short"?'<button class="btn sm solid" data-a="trade">Trade this</button>':"")+(T==="callout"?FB_I('<path d="M4 20h4L19 9l-4-4L4 16z"/>',"Edit text",'data-a="edit"'):"")+
       FB_I('<circle cx="12" cy="12" r="3"/><path d="M12 2.5 20.2 7.2v9.6L12 21.5l-8.2-4.7V7.2z"/>',"Settings",'data-a="settings"')+
       (["hline","hray","trend","ray","ext","arrow","channel","rect"].includes(T)?FB_I('<circle cx="11" cy="13" r="7"/><path d="M11 10v3l2 1.5M4.5 5.5 7 3.5M17.5 5.5 15 3.5M19 15v6M16 18h6"/>',"Add alert",'data-a="alert"'):"")+
       FB_I(lk?'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',lk?"Unlock":"Lock",'data-a="lock" aria-pressed="'+lk+'"')+
       FB_I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',"Remove",'data-a="del"')+
       FB_I('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',"More",'data-a="more" aria-haspopup="true"')}
     fb.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-      if(b.dataset.a==="color"){const d=selected;colorPop(b,{color:d.color||css("--info"),op:d.op??1,opacity:true,label:"Drawing color"},(c,op)=>{d.color=c;d.op=op;rememberStyle(d);markDirty();const sp=b.querySelector(".fbbar")||b.querySelector("span");if(sp){sp.style.background=c;sp.style.opacity=op}},()=>save())}
+      if(b.dataset.a==="color"){const d=selected;colorPop(b,{color:d.color||css("--info"),op:d.op??1,opacity:true,label:"Drawing color"},(c,op)=>{d.color=c;d.op=op;if(d.type==="gann")gannCfg(d).one=true;rememberStyle(d);markDirty();const sp=b.querySelector(".fbbar")||b.querySelector("span");if(sp){sp.style.background=c;sp.style.opacity=op}},()=>save())}
       else if(b.dataset.a==="fill"){const d=selected;colorPop(b,{color:d.fill||d.color||css("--info"),op:Math.min(1,(d.fop??.13)/.6),opacity:true,label:"Background color"},(c,op)=>{d.fill=c;d.fop=+(op*.6).toFixed(3);d.nofill=false;markDirty();const sp=b.querySelector(".fbbar");if(sp)sp.style.background=c},()=>save())}
       else if(b.dataset.a==="tcolor"){const d=selected;colorPop(b,{color:d.tcolor||d.color||css("--info"),op:1,opacity:false,label:"Text color"},c=>{d.tcolor=c;markDirty();const sp=b.querySelector(".fbbar");if(sp)sp.style.background=c},()=>save())}
       else if(b.dataset.a==="more")drawMorePop(b,p,selected);
@@ -1722,7 +1770,7 @@ function positionFloat(p){
       else if(b.dataset.a==="lock"){selected.locked=!selected.locked;save();positionFloat(p)}
       else if(b.dataset.a==="trade")tradeFromTool(selected);else if(b.dataset.a==="place")placeDraft();else if(b.dataset.a==="alert")openAlertDialog({ds,drawId:selected.id});
       else if(b.dataset.a==="cancel"){draft=null;markDirty();panes.forEach(positionFloat);ticketUI()}};
-    fb.onchange=e=>{const a=e.target.dataset.a;if(a==="w")selected.w=+e.target.value;if(a==="dash")selected.dash=+e.target.value;rememberStyle(selected);markDirty();save();positionFloat(p)};
+    fb.onchange=e=>{const a=e.target.dataset.a;if(a==="w"){selected.w=+e.target.value;if(selected.type==="fib")fibCfg(selected).lw=selected.w}if(a==="dash")selected.dash=+e.target.value;if(a==="fs")selected.tsize=+e.target.value;rememberStyle(selected);markDirty();save();positionFloat(p)};
   }
   placeFloat(p,fb,showDraft);
   if(showDraft){const t=fb.querySelector(".draftTxt");if(t){const sz=sizeFor(ds,draft.entry,draft.sl),last=p.view.length?p.view[p.view.length-1].close:draft.entry;t.textContent=(draft.side>0?"Buy ":"Sell ")+orderType(draft,last,spOf(ds.id)).toLowerCase()+" · "+fmtUnits(sz.units,ds)+" · risk "+money(sz.risk)}}
@@ -2573,9 +2621,9 @@ function drawFib(p,g,d,ds,x1,y1,x2,y2,pw,col){
   const lv=F.levels.filter(l=>l.on&&isFinite(l.v)).sort((x,y)=>x.v-y.v);g.setLineDash([]);
   if(F.fill)for(let k=0;k<lv.length-1;k++){const ya=yOf(p,a+(b-a)*lv[k].v),yb=yOf(p,a+(b-a)*lv[k+1].v);if(ya==null||yb==null)continue;g.fillStyle=hexA(F.one?col:lv[k].c,F.fop??0.08);g.fillRect(L,Math.min(ya,yb),R-L,Math.abs(yb-ya))}
   g.font="600 11px "+FN;
-  lv.forEach(l=>{const pr=a+(b-a)*l.v,y=yOf(p,pr);if(y==null)return;const c=F.one?col:l.c;g.strokeStyle=c;g.lineWidth=F.lw||1;g.beginPath();g.moveTo(L,Math.round(y)+.5);g.lineTo(R,Math.round(y)+.5);g.stroke();
+  g.setLineDash(DASH[d.dash||0]);lv.forEach(l=>{const pr=a+(b-a)*l.v,y=yOf(p,pr);if(y==null)return;const c=F.one?col:l.c;g.strokeStyle=c;g.lineWidth=F.lw||d.w||1;g.beginPath();g.moveTo(L,Math.round(y)+.5);g.lineTo(R,Math.round(y)+.5);g.stroke();
     const t=(F.pct?(+(l.v*100).toFixed(1))+"%":String(l.v))+(F.prices?" ("+(+pr).toLocaleString("en-US",{minimumFractionDigits:ds.dec,maximumFractionDigits:ds.dec})+")":"");g.fillStyle=c;
-    g.textBaseline="middle";if(F.lpos==="right"){if(F.extR){g.textAlign="right";g.fillText(t,R-6,y-8)}else{g.textAlign="left";g.fillText(t,R+8,y)}}else if(F.lpos==="center"){g.textBaseline="bottom";g.textAlign="center";g.fillText(t,(L+R)/2,y-3)}else{if(F.extL||L<40){g.textAlign="left";g.fillText(t,L+6,y-8)}else{g.textAlign="right";g.fillText(t,L-8,y)}}g.textAlign="left";g.textBaseline="alphabetic"});
+    g.textBaseline="middle";if(F.lpos==="right"){if(F.extR){g.textAlign="right";g.fillText(t,R-6,y-8)}else{g.textAlign="left";g.fillText(t,R+8,y)}}else if(F.lpos==="center"){g.textBaseline="bottom";g.textAlign="center";g.fillText(t,(L+R)/2,y-3)}else{if(F.extL||L<40){g.textAlign="left";g.fillText(t,L+6,y-8)}else{g.textAlign="right";g.fillText(t,L-8,y)}}g.textAlign="left";g.textBaseline="alphabetic"});g.setLineDash([]);
   if(F.trend){g.strokeStyle=col;g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
 }
 function fibSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),origD=JSON.stringify({p1:d.p1,p2:d.p2,vis:d.vis,hidden:!!d.hidden});
@@ -2654,7 +2702,7 @@ function shapeSettings(d,p){if(d.type==="fib")fibSettings(d,p);else if(d.type===
 
 // ================= remembered drawing styles =================
 function rememberStyle(d){if(!d||!d.type)return;G.toolStyle=G.toolStyle||{};G.toolStyle[d.type]={color:d.color,op:d.op??1,w:d.w||1.5,dash:d.dash||0};save()}
-function applyToolStyle(d){const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(d,JSON.parse(JSON.stringify(tt)));const s=(G.toolStyle||{})[d.type];if(s){if(s.color)d.color=s.color;d.op=s.op;d.w=s.w;d.dash=s.dash}if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault)}
+function applyToolStyle(d){if(d.type==="text"){const st=(G.toolStyle||{}).text;if(st)Object.assign(d,JSON.parse(JSON.stringify(st)))}const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(d,JSON.parse(JSON.stringify(tt)));const s=(G.toolStyle||{})[d.type];if(s){if(s.color)d.color=s.color;d.op=s.op;d.w=s.w;d.dash=s.dash}if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault)}
 
 // ================= Shift = straight lines =================
 const STRAIGHT=["trend","ray","ext","arrow","channel","fib","rect","ellipse"];
@@ -2916,7 +2964,7 @@ function sendToLedger(p,d,w){if(/^https?:$/.test(location.protocol)){const u=G.l
   try{const q=JSON.parse(localStorage.getItem(LEDGER_INBOX)||"[]");q.push(r);localStorage.setItem(LEDGER_INBOX,JSON.stringify(q.slice(-3)));ok=true}catch(e){}
   const txt=JSON.stringify(r);try{navigator.clipboard&&navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
   toast(r.dir+" "+r.instrument+" "+r.date+" "+r.time+" UTC · "+r.rr.toFixed(2)+"R"+(r.resultR!=null?" · result "+(r.resultR>0?"+":"")+r.resultR+"R":"")+(ok?". Switch to Edge Ledger to finish it (also copied, so Ctrl+V there works too).":". Copied. Press Ctrl+V in Edge Ledger."))}
-function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short","gann"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
+function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short","gann","text"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
 function saveTemplate(d){if(typeof saveTemplateUI==="function")return saveTemplateUI(d);toast("Templates are coming in the next update.")}
 
 // ================= Step 2: favorite timeframes, resizable split, multi-select =================
@@ -3007,7 +3055,7 @@ const XTOOL={
       const[a,b,c]=P,m=[(b[0]+c[0])/2,(b[1]+c[1])/2],dx=m[0]-a[0],dy=m[1]-a[1],k=dx>0?(pw-a[0])/dx+1:3;
       g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(c[0],c[1]);g.stroke();
       [[a,1],[b,1],[c,1]].forEach(([s])=>{g.beginPath();g.moveTo(s[0],s[1]);g.lineTo(s[0]+dx*k,s[1]+dy*k);g.stroke()});
-      g.globalAlpha=(d.fop??.08);g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(b[0]+dx*k,b[1]+dy*k);g.lineTo(c[0]+dx*k,c[1]+dy*k);g.lineTo(c[0],c[1]);g.closePath();g.fill();
+      g.globalAlpha=(d.fop??.08);g.fillStyle=d.fill||col;g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(b[0]+dx*k,b[1]+dy*k);g.lineTo(c[0]+dx*k,c[1]+dy*k);g.lineTo(c[0],c[1]);g.closePath();g.fill();
       return[[a[0],a[1],"p1"]]},
     hit(p,d,x,y){const P=[[xOf(p,d.p1.t),yOf(p,d.p1.p)],...ptsXY(p,d).slice(1)];if(P.length<3)return P.length===2&&distSeg2(x,y,P[0][0],P[0][1],P[1][0],P[1][1])<6;const[a,b,c]=P,m=[(b[0]+c[0])/2,(b[1]+c[1])/2],dx=m[0]-a[0],dy=m[1]-a[1];
       return[a,b,c].some(s=>distSeg2(x,y,s[0],s[1],s[0]+dx*20,s[1]+dy*20)<6)||distSeg2(x,y,b[0],b[1],c[0],c[1])<6}},
@@ -3068,7 +3116,7 @@ window.addEventListener("keydown",e=>{if(!mk)return;if(e.key==="Enter"||e.key===
 
 // ---- settings window for every drawing ----
 const _shapeSettings0=shapeSettings;
-shapeSettings=function(d,p){if(d.type==="gann")return gannSettings(d,p);if(["fib","long","short"].includes(d.type))return _shapeSettings0(d,p);genericSettings(d,p)};
+shapeSettings=function(d,p){if(d.type==="gann")return gannSettings(d,p);if(d.type==="text")return textSettings(d,p);if(["fib","long","short"].includes(d.type))return _shapeSettings0(d,p);genericSettings(d,p)};
 // ---- Gann box (TradingView-style) ----
 TOOLDEF.gann={n:"Gann box",g:"fib",i:'<rect x="3.5" y="3.5" width="17" height="17" rx="1"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/>'};
 (()=>{const x=GROUPS.find(q=>q[0]==="fib");if(x&&!x[2].includes("gann"))x[2].push("gann")})();
@@ -3082,10 +3130,10 @@ XTOOL.gann={draw(p,g,d,pw,ph,ds,col){const o=gannGeo(p,d);if(!o)return[];const{x
     g.setLineDash([]);
     if(C.bg){for(let k=0;k<PL.length-1;k++){const ya=yv(PL[k].v),yb=yv(PL[k+1].v);if(ya==null||yb==null)continue;g.globalAlpha=al*(C.fop??.1);g.fillStyle=cc(PL[k]);g.fillRect(L,Math.min(ya,yb),R-L,Math.abs(yb-ya))}
       for(let k=0;k<TL.length-1;k++){const xa=xv(TL[k].v),xb=xv(TL[k+1].v);g.globalAlpha=al*(C.fop??.1)*.6;g.fillStyle=cc(TL[k]);g.fillRect(Math.min(xa,xb),T,Math.abs(xb-xa),B-T)}g.globalAlpha=al}
-    const sel=selected&&selected.id===d.id;g.lineWidth=(d.w||1)+(sel?.5:0);
+    const sel=selected&&selected.id===d.id;g.lineWidth=(d.w||1)+(sel?.5:0);g.setLineDash(DASH[d.dash||0]);
     PL.forEach(l=>{const y=yv(l.v);if(y==null)return;g.strokeStyle=cc(l);g.beginPath();g.moveTo(L,Math.round(y)+.5);g.lineTo(R,Math.round(y)+.5);g.stroke()});
     TL.forEach(l=>{const x=xv(l.v);g.strokeStyle=cc(l);g.beginPath();g.moveTo(Math.round(x)+.5,T);g.lineTo(Math.round(x)+.5,B);g.stroke()});
-    if(C.ang){g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.moveTo(x1,y2);g.lineTo(x2,y1);g.stroke();g.setLineDash([])}
+    g.setLineDash([]);if(C.ang){g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.moveTo(x1,y2);g.lineTo(x2,y1);g.stroke();g.setLineDash([])}
     g.font="600 11px "+FN;g.textBaseline="middle";
     PL.forEach(l=>{const y=yv(l.v);if(y==null)return;g.fillStyle=cc(l);if(C.lL){g.textAlign="right";g.fillText(String(l.v),L-12,y)}if(C.lR){g.textAlign="left";g.fillText(String(l.v),R+12,y)}});
     TL.forEach(l=>{const x=xv(l.v);g.fillStyle=cc(l);g.textAlign="center";if(C.lT)g.fillText(String(l.v),x,T-9);if(C.lB)g.fillText(String(l.v),x,B+10)});
@@ -3112,15 +3160,15 @@ function gannSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),C=gannCf
 function toolTplPop(anchor,T){const L=((G.drawTemplates||{})[T]||[]),cur=(G.toolTpl||{})[T],nm=(TOOLDEF[T]||{}).n||"drawing";
   const el=openPop(anchor,"campop cmenu tplpop",'<button class="mi" data-tt="def"><b>Apply default drawing template</b></button>'+(L.length?'<hr class="mihr">'+L.map((t,i)=>'<button class="mi" data-tt="'+i+'"><b>'+(cur&&JSON.stringify(cur)===JSON.stringify(t.s)?"✓ ":"")+esc(t.name)+"</b></button>").join(""):'<p class="muted tplnone">No saved templates for '+esc(nm.toLowerCase())+" yet.</p>"));if(!el)return;el.setAttribute("aria-label","Templates for the next drawing");
   el.addEventListener("click",e=>{const b=e.target.closest("[data-tt]");if(!b)return;closePop();G.toolTpl=G.toolTpl||{};if(b.dataset.tt==="def"){delete G.toolTpl[T];toast("Next "+nm.toLowerCase()+" uses the default style.")}else{const t=L[+b.dataset.tt];if(t){G.toolTpl[T]=JSON.parse(JSON.stringify(t.s));toast("Next "+nm.toLowerCase()+"s use “"+t.name+"”.")}}save()})}
-const STYLE_KEYS=["color","op","w","dash","fill","fop","nofill","midc","middash","ital","mid","extL","extR","tv","th","stats","tsize","tcolor","bold","arrowEnd"];
+const STYLE_KEYS=["tbg","tbgc","tbd","tbdc","wrap","tw","color","op","w","dash","fill","fop","nofill","midc","middash","ital","mid","extL","extR","tv","th","stats","tsize","tcolor","bold","arrowEnd"];
 function genericSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),orig=JSON.stringify(d),T=d.type,name=(TOOLDEF[T]||{}).n||"Drawing";
-  const lineish=["trend","arrow","ray","ext"].includes(T),fillable=["rect","ellipse","pitch"].includes(T),noLine=["text","callout","pnote","arrowup","arrowdn"].includes(T);
+  const lineish=["trend","arrow","ray","ext"].includes(T),fillable=["rect","ellipse","pitch","channel"].includes(T),noLine=["text","callout","pnote","arrowup","arrowdn","prange","drange","measure","airange"].includes(T),hasTxt=TEXTABLE.includes(T)||["callout","pnote","arrowup","arrowdn"].includes(T);
   const chk=(k,l)=>'<label class="toggle"><input type="checkbox" data-k="'+k+'"'+(d[k]?" checked":"")+"> "+l+"</label>";
   const tpl=((G.drawTemplates||{})[T]||[]);
   const toLocal=t=>{const o=tzOff(t,G.tz);return new Date((t+o)*1000).toISOString().slice(0,16)},fromLocal=v=>{const g=Date.parse(v+":00Z")/1000;return g-tzOff(g,G.tz)};
   const pts=[["p1","Point 1"]].concat(d.p2&&!d.pts?[["p2","Point 2"]]:[]);
   modal('<h3>'+esc(name)+' settings<button class="btn icon sm" data-close aria-label="Close">✕</button></h3>'+
-    '<div class="seg stabs" role="tablist"><button data-gt="style" aria-pressed="true">Style</button><button data-gt="text" aria-pressed="false">Text</button><button data-gt="coords" aria-pressed="false">Coordinates</button><button data-gt="vis" aria-pressed="false">Visibility</button></div>'+
+    '<div class="seg stabs" role="tablist"><button data-gt="style" aria-pressed="true">Style</button>'+(hasTxt?'<button data-gt="text" aria-pressed="false">Text</button>':"")+'<button data-gt="coords" aria-pressed="false">Coordinates</button><button data-gt="vis" aria-pressed="false">Visibility</button></div>'+
     '<div data-gp="style" class="gpane">'+(T==="rect"?'<div class="frow"><span>Extend</span><select data-ext aria-label="Extend">'+[["n","Don’t extend"],["l","Extend left"],["r","Extend right"],["b","Extend both"]].map(([v,n])=>'<option value="'+v+'"'+((d.extL&&d.extR?"b":d.extL?"l":d.extR?"r":"n")===v?" selected":"")+">"+n+"</option>").join("")+"</select></div>":"")+
       '<div class="frow"><span>'+(noLine?"Color":T==="rect"?"Border":"Line")+'</span><span class="inl">'+cbtn('data-c="color"',d.color||css("--info"),"Color",d.op)+(noLine?"":'<select data-k="w" aria-label="Width">'+[1,1.5,2,3,4].map(w=>'<option value="'+w+'"'+((d.w||1.5)==w?" selected":"")+">"+w+"px</option>").join("")+'</select><select data-k="dash" aria-label="Line style">'+["Solid","Dashed","Dotted","Long dash"].map((n,k)=>'<option value="'+k+'"'+((d.dash||0)===k?" selected":"")+">"+n+"</option>").join("")+"</select>")+"</span></div>"+
       (T==="rect"?'<div class="frow"><span>Middle line</span><span class="inl"><label class="toggle"><input type="checkbox" data-k="mid"'+(d.mid?" checked":"")+' aria-label="Show middle line"></label>'+cbtn('data-c="midc"',d.midc||d.color||css("--info"),"Middle line color")+'<select data-k="middash" aria-label="Middle line style">'+["Solid","Dashed","Dotted","Long dash"].map((n,k)=>'<option value="'+k+'"'+((d.middash??1)===k?" selected":"")+">"+n+"</option>").join("")+"</select></span></div>":"")+
