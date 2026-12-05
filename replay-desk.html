@@ -1355,7 +1355,8 @@ function xOf(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec
   // TradingView: a drawing point sits on the candle that contains its time (on the daily, 00:00 and 09:30 are the same candle)
   const A=p.A,ds=dsOf(p);if(A&&ds&&ds.times&&ds.times.length){const j=lastLE(ds.times,t);if(j>=0&&j<=p.idx&&A.incl[j]&&t<ds.times[j]+Math.max(ds.baseSec,60)*1.5){const b=A.bucketOf[j]-p.start;if(b>=0&&b<n)return lgToX(p,b)}}
   const i=lastLE(v,t,"time");let lg;
-  if(i<0)lg=(t-v[0].time)/sec;else if(i===n-1)lg=i+(t-v[i].time)/sec;else lg=i+Math.min(.999,(t-v[i].time)/(v[i+1].time-v[i].time));
+  // no base data (live charts load each timeframe on its own): still snap to the candle that holds the time; future times snap to future candle slots
+  if(i<0)lg=(t-v[0].time)/sec;else if(i===n-1)lg=i+Math.floor((t-v[i].time)/sec+1e-9);else lg=i;
   return lgToX(p,lg)}
 function lgToX(p,lg){const ts=p.chart.timeScale(),f=Math.floor(lg),a=ts.logicalToCoordinate(f);if(a==null)return null;if(lg===f)return a;const b=ts.logicalToCoordinate(f+1);return b==null?a:a+(lg-f)*(b-a)}
 function xToLg(p,x){const ts=p.chart.timeScale(),L=ts.coordinateToLogical(x);if(L==null)return null;const f=Math.round(L),a=ts.logicalToCoordinate(f),b=ts.logicalToCoordinate(f+1);if(a==null||b==null||b===a)return L;return f+(x-a)/(b-a)}
