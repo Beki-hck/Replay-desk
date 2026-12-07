@@ -743,7 +743,8 @@ function dropFiller(b){const out=[];let i=0,n=b.length,removed=0;
       if(j-i>=15){removed+=j-i;i=j;continue}for(let k=i;k<j;k++)out.push(b[k]);i=j;continue}
     out.push(x);i++}
   return{bars:out,removed}}
-function setBars(ds,bars){ds.bars=bars;ds.times=bars.map(b=>b.t);ds.baseSec=baseSecOf(bars)}
+// live charts start with daily/hourly history before the 1-minute part, so their base is always 1 minute (guessing it from the oldest candles gave "1 day" and hid every intraday timeframe)
+function setBars(ds,bars){ds.bars=bars;ds.times=bars.map(b=>b.t);ds.baseSec=ds.source==="live"?60:baseSecOf(bars)}
 function ensure(id){const ds=DS[id];if(ds&&!ds.bars&&ds.gen)setBars(ds,ds.gen());return ds}
 function baseSecOf(b){const d=[];for(let i=1;i<Math.min(b.length,500);i++)d.push(b[i].t-b[i-1].t);d.sort((a,b)=>a-b);return d[Math.floor(d.length/2)]||60}
 function loadSamples(){
@@ -2645,7 +2646,7 @@ function fibSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),origD=JSO
     if(b.id==="fibAdd"){F.levels.push({v:1.414,c:"#2962ff",on:true});render();upd()}
     else if(b.dataset.fdel!=null){F.levels.splice(+b.dataset.fdel,1);render();upd()}
     else if(b.dataset.fc!=null){const i=+b.dataset.fc;colorPop(b,{color:F.levels[i].c,label:"Level color"},c=>{F.levels[i].c=c;b.querySelector("span").style.background=c;markDirty()},()=>save())}});
-  $("fibDone").onclick=closeModal;$("fibCancel").onclick=()=>{d.fib=JSON.parse(orig);const o=JSON.parse(origD);d.p1=o.p1;d.p2=o.p2;if(o.vis)d.vis=o.vis;else delete d.vis;d.hidden=o.hidden;upd();closeModal();panes.forEach(positionFloat)};
+  $("fibDone").onclick=()=>{closeModal();rememberStyle(d)};$("fibCancel").onclick=()=>{d.fib=JSON.parse(orig);const o=JSON.parse(origD);d.p1=o.p1;d.p2=o.p2;if(o.vis)d.vis=o.vis;else delete d.vis;d.hidden=o.hidden;upd();closeModal();panes.forEach(positionFloat)};
   $("fibDef").onclick=()=>{G.fibDefault=JSON.parse(JSON.stringify(F));save();toast("New Fibonacci drawings will use these settings.")};
   $("fibReset").onclick=()=>{const keep=G.fibDefault;G.fibDefault=null;d.fib=fibDefault();G.fibDefault=keep;closeModal();fibSettings(d,p);upd()};
 }
@@ -2696,13 +2697,16 @@ function lsSettings(d,p){
   $("ls_op").oninput=e=>{st.fop=+e.target.value/100;markDirty()};
   $("lsRR").onclick=()=>{const k=parseFloat($("ls_rr").value);if(!(k>0))return;const s=d.type==="long"?1:-1;d.tp=r(d.p1.p+s*Math.abs(d.p1.p-d.sl)*k);$("ls_tp").value=d.tp.toFixed(ds.dec);markDirty();save()};
   dlg.querySelectorAll("[data-lsc]").forEach(b=>b.onclick=()=>{const k=b.dataset.lsc;colorPop(b,{color:st[k]||(k==="tpc"?"#089981":"#f23645"),label:"Zone color"},c=>{st[k]=c;b.querySelector("span").style.background=c;markDirty()},()=>save())});
-  $("lsDone").onclick=closeModal;$("lsCancel").onclick=()=>{const o=JSON.parse(orig);d.p1=o.p1;d.tp=o.tp;d.sl=o.sl;d.ls=o.ls;markDirty();save();closeModal()};
+  $("lsDone").onclick=()=>{closeModal();rememberStyle(d)};$("lsCancel").onclick=()=>{const o=JSON.parse(orig);d.p1=o.p1;d.tp=o.tp;d.sl=o.sl;d.ls=o.ls;markDirty();save();closeModal()};
   $("lsDef").onclick=()=>{G.lsDefault={tpc:st.tpc,slc:st.slc,fop:st.fop,labels:st.labels};save();toast("New long and short tools will use this look.")};
 }
 function shapeSettings(d,p){if(d.type==="fib")fibSettings(d,p);else if(d.type==="long"||d.type==="short")lsSettings(d,p)}
 
 // ================= remembered drawing styles =================
-function rememberStyle(d){if(!d||!d.type)return;G.toolStyle=G.toolStyle||{};G.toolStyle[d.type]={color:d.color,op:d.op??1,w:d.w||1.5,dash:d.dash||0};save()}
+// TradingView: the last settings you used for a tool become that tool's look for the next drawing (Gann, Fib and Long/Short keep their full settings too)
+function rememberStyle(d){if(!d||!d.type)return;G.toolStyle=G.toolStyle||{};G.toolStyle[d.type]={color:d.color,op:d.op??1,w:d.w||1.5,dash:d.dash||0};
+  if(d.type==="gann"&&d.gann)G.gannDefault=JSON.parse(JSON.stringify(d.gann));if(d.type==="fib"&&d.fib)G.fibDefault=JSON.parse(JSON.stringify(d.fib));
+  if((d.type==="long"||d.type==="short")&&d.ls){const o={};["tpc","slc","fop","labels"].forEach(k=>{if(d.ls[k]!=null)o[k]=d.ls[k]});G.lsDefault=Object.assign({},G.lsDefault,o)}save()}
 function applyToolStyle(d){if(d.type==="text"){const st=(G.toolStyle||{}).text;if(st)Object.assign(d,JSON.parse(JSON.stringify(st)))}const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(d,JSON.parse(JSON.stringify(tt)));const s=(G.toolStyle||{})[d.type];if(s){if(s.color)d.color=s.color;d.op=s.op;d.w=s.w;d.dash=s.dash}if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault)}
 
 // ================= Shift = straight lines =================
@@ -3156,7 +3160,7 @@ function gannSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),C=gannCf
   dl.querySelectorAll("[data-gcl]").forEach(b=>b.onclick=()=>{const l=C[b.dataset.gcl][+b.dataset.gi];colorPop(b,{color:l.c,label:"Level color"},c=>{l.c=c;const sp=b.querySelector("span");if(sp)sp.style.background=c;upd()})});
   $("gnDef").onclick=()=>{G.gannDefault=JSON.parse(JSON.stringify(C));save();toast("New Gann boxes will use these settings.")};
   $("gnCancel").onclick=()=>{const o=JSON.parse(orig);d.gann=o.gann;d.p1=o.p1;d.p2=o.p2;if(o.vis)d.vis=o.vis;else delete d.vis;d.hidden=o.hidden;closeModal();upd();save()};
-  $("gnOk").onclick=()=>{closeModal();upd();save()}}
+  $("gnOk").onclick=()=>{closeModal();rememberStyle(d);upd();save()}}
 // templates button on the collapsed floating bar (a drawing tool is picked, nothing selected)
 function toolTplPop(anchor,T){const L=((G.drawTemplates||{})[T]||[]),cur=(G.toolTpl||{})[T],nm=(TOOLDEF[T]||{}).n||"drawing";
   const el=openPop(anchor,"campop cmenu tplpop",'<button class="mi" data-tt="def"><b>Apply default drawing template</b></button>'+(L.length?'<hr class="mihr">'+L.map((t,i)=>'<button class="mi" data-tt="'+i+'"><b>'+(cur&&JSON.stringify(cur)===JSON.stringify(t.s)?"✓ ":"")+esc(t.name)+"</b></button>").join(""):'<p class="muted tplnone">No saved templates for '+esc(nm.toLowerCase())+" yet.</p>"));if(!el)return;el.setAttribute("aria-label","Templates for the next drawing");
@@ -3595,7 +3599,10 @@ function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.inne
 // ================= persistence =================
 const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl"];
 let saveT;
-function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(()=>{try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}},400)}
+function saveNow(){clearTimeout(saveT);saveT=null;try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}}
+function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
+// closing the tab, the browser or the PC right after a change: write the pending save straight away so nothing is lost
+const flushSave=()=>{if(saveT&&!saveSuppress)saveNow()};addEventListener("pagehide",flushSave);addEventListener("beforeunload",flushSave);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushSave()});
 function idb(){return new Promise(res=>{try{const r=indexedDB.open("replaydesk",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
 function idbGet(k,ms,tv){return Promise.race([new Promise(r=>setTimeout(()=>r(tv),ms||2500)),idb().then(db=>db?new Promise(res=>{try{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}}):undefined)])}
 function idbSet(k,v){return idb().then(db=>db?new Promise(res=>{try{const tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=()=>res(true);tx.onerror=tx.onabort=()=>res(false)}catch(e){res(false)}}):false)}
