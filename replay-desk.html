@@ -1612,6 +1612,8 @@ function attachPointer(p){
     for(const h of p.hits){
       if(h.k==="line"&&(Math.abs(q.y-h.y)<6||(inR(q,h.r)&&Math.abs(q.y-h.y)<11))){act={mode:"order",h,abort:dragAbort,sy:q.y};h.o._drag=h.f;lock(true);capture(e);stop(e);return}
     }
+    // TradingView: drag a price alert's line to move the alert
+    {const al=alertNear(p,ds,q.y);if(al){const d1=Math.abs((yOf(p,al.price)??-999)-q.y),d2=al.price2!=null?Math.abs((yOf(p,al.price2)??-999)-q.y):999;act={mode:"alert",a:al,k:d2<d1?"price2":"price",sy:q.y};lock(true);capture(e);stop(e);return}}
     const list=G.hideDraw?[]:(G.drawings[ds.id]||[]).filter(d=>visOK(d,tfSec(p)));
     const grab=(d,key)=>{select(d,ds.id);act={mode:"handle",d,key};lock(true);capture(e);stop(e)};
     if(selected&&selected.ds===ds.id&&list.includes(selected)&&!locked(selected)){const hh=geoHs(p,selected).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<9);if(hh)return grab(selected,hh[2]);const k=lsEdge(p,selected,q);if(k)return grab(selected,k)}
@@ -1633,13 +1635,17 @@ function attachPointer(p){
         else if(sk){cur=handleCursor(selected,sk);hd=selected}
         else{for(let k=list.length-1;k>=0;k--){const d=list[k],ek=locked(d)?null:lsEdge(p,d,q);if(ek){hd=d;cur=handleCursor(d,ek);break}
           if(hitShape(p,d,q.x,q.y)){hd=d;const h2=locked(d)||isMulti(d)?null:geoHs(p,d).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<7);cur=locked(d)?"pointer":h2?handleCursor(d,h2[2]):"move";break}}}}
+      if(!cur&&inPane(q)&&alertNear(p,dsOf(p),q.y))cur="ns-resize";
       el.style.cursor=cur;
       const hvid=hd?hd.id:null;if(p.hoverId!==hvid){p.hoverId=hvid;p.dirty=true}
       const hid=hd&&(hd.type==="long"||hd.type==="short")?hd.id:null;if(p.hoverD!==hid){p.hoverD=hid;p.dirty=true}
       const ho=(p.hits.find(h=>h.k==="pos"&&inR(q,h.r))||{}).o||null;if(p.hoverO!==ho){p.hoverO=ho;p.dirty=true}return}
     const t=tOf(p,q.x,true);let pr=pOf(p,q.y);if(pr==null)return;
+    // while dragging (pointer captured), the chart no longer sees the mouse: keep its crosshair lines on the cursor so placing SL/TP, alerts and handles stays precise
+    try{if(p.view.length){const lg=p.chart.timeScale().coordinateToLogical(q.x),ix=clamp(Math.round(lg??(p.view.length-1)),0,p.view.length-1);p.chart.setCrosshairPosition(pr,p.view[ix].time,p.candle)}}catch(_){}
     if(act.mode==="create"){const d=act.d;pr=snapP(p,q,pr);d.p2={t:d.type==="measure"||d.type==="prange"?tOf(p,q.x,false):t,p:pr};if(e.shiftKey)straighten(p,d,"p2");act.moved=act.moved||Math.hypot(q.x-act.sx,q.y-act.sy)>5}
     else if(act.mode==="order"){const o=act.h.o,dec=dsOf(p).dec,nv=+pr.toFixed(dec);if(act.abort!==dragAbort){delete o._drag;act=null;lock(false);markDirty(p);return}if(Math.abs(q.y-act.sy)>2)act.moved=true;if(o!==draft&&act.h.f!=="entry"){o._pend=o._pend||{};o._pend[act.h.f]=nv}else{if(act.h.f==="entry"){const dl=nv-o.entry;if(o.sl!=null)o.sl=+(o.sl+dl).toFixed(dec);if(o.tp!=null)o.tp=+(o.tp+dl).toFixed(dec);o.market=false}o[act.h.f]=nv}if(draft===o)ticketUI()}
+    else if(act.mode==="alert"){act.a[act.k]=+pr.toFixed(dsOf(p).dec);act.moved=true;el.style.cursor="ns-resize";markDirty(p)}
     else if(act.mode==="handle"){const d=act.d,k=act.key;pr=snapP(p,q,pr);
       if(k==="p1"){if(d.type==="long"||d.type==="short"){d.p1={t,p:pr};d.p2.p=pr}else d.p1={t,p:pr}}
       else if(k==="p2"){if(d.type==="long"||d.type==="short")d.p2={t,p:d.p1.p};else d.p2={t,p:pr}}
@@ -1658,6 +1664,7 @@ function attachPointer(p){
   },true);
   const onUp=()=>{
     if(!act)return;
+    if(act.mode==="alert"){const a=act.a;act=null;lock(false);if(a){delete a._pc;delete a._ck}markDirty(p);save();if(G.dock.panel==="alerts")alertsUI();return}
     if(act.mode==="create"){if(act.moved)finishCreate();return}
     if(act.mode==="box"){const bx=p._box;p._box=null;if(bx){const l=boxSelect(p,bx.a,bx.b);setMulti(l);if(l.length){select(l[l.length-1],dsOf(p).id);toast(l.length+" drawing"+(l.length>1?"s":"")+" selected. Drag one to move them all, or press Delete.")}}act=null;lock(false);markDirty(p);return}
     if(act.mode==="order"){const o=act.h.o,s=S(),f=act.h.f;delete o._drag;if(o!==draft&&(f==="sl"||f==="tp")&&o._pend&&f in o._pend){if(!act.moved||o._pend[f]===o.entry)discardBr(o);else if(!confirmBr(o))discardBr(o)}if(o===draft&&(f==="sl"||f==="tp"))riskFromDraft();if(s.orders.includes(o)&&!o.fixedQty&&act.h.f==="entry"){const sz=sizeFor(DS[o.ds],o.entry,o.sl);o.units=sz.units;o.risk=sz.risk}if(draft===o)ticketUI()}
@@ -2927,6 +2934,8 @@ function openChartMenu(p,cx,cy,q){const price=pOf(p,q.y);if(price==null)return;c
 function bindPlus(p){const el=p.chartEl;if(el._plus)return;const b=document.createElement("button");b.className="plusbtn";b.type="button";b.textContent="+";b.setAttribute("aria-label","Add an alert, order or line at this price");b.title="Add alert, order or line";b.hidden=true;el.appendChild(b);el._plus=b;
   el.addEventListener("pointermove",e=>{if(e.target===b)return;const r=el.getBoundingClientRect(),y=e.clientY-r.top,x=e.clientX-r.left;if(!p.pw||x>el.clientWidth||y<0||y>p.ph||G.view!=="chart"){b.hidden=true;return}b.hidden=false;b.style.top=(y-9)+"px";b.style.left=(p.pw-13)+"px";b._y=y});
   el.addEventListener("pointerleave",()=>{b.hidden=true});
+  // over the + the chart no longer sees the mouse: keep the crosshair line and price label at the + so you can see the exact price
+  b.addEventListener("pointermove",()=>{try{const pr=pOf(p,b._y);if(pr==null||!p.view.length)return;const lg=p.chart.timeScale().coordinateToLogical(p.pw-14),ix=clamp(Math.round(lg??(p.view.length-1)),0,p.view.length-1);p.chart.setCrosshairPosition(pr,p.view[ix].time,p.candle)}catch(_){}});
   b.addEventListener("click",e=>{e.stopPropagation();const price=pOf(p,b._y);if(price==null)return;const r=b.getBoundingClientRect();// TradingView: the + offers an alert at that price first, then orders, then a horizontal line
     const ds=dsOf(p),px=price.toFixed(ds.dec),it=(a,t,s)=>'<button class="mi" data-cm="'+a+'"><b>'+t+"</b>"+(s?"<small>"+s+"</small>":"")+"</button>";
     const html=it("alert","Add alert on "+esc(ds.symbol)+" at "+px+"…","Alt+A")+'<hr class="mihr">'+orderMenuItems(p,price)+'<hr class="mihr">'+it("hl","Draw horizontal line at "+px);
