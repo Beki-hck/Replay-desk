@@ -455,7 +455,7 @@ body.live #icons [data-p=trade],body.live #icons [data-p=positions],body.live #i
 .alrow{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:10px;font-size:13px}.alrow.top{align-items:start}.alrow>label{color:var(--muted);font-size:12px}
 .alrow select,.alrow input:not([type=checkbox]),.alrow textarea{width:100%;min-width:0}.alrow textarea{min-height:0;height:64px;resize:vertical}.alin select{flex:1;min-width:0}.alin input[type=datetime-local]{flex:1}.alcol{display:flex;flex-direction:column;gap:8px}.alin{display:flex;align-items:center;gap:8px}.alin input[type=number]{flex:1}
 .alsym{font-weight:700;font-size:12px;padding:5px 8px;border-radius:6px;background:var(--hover);white-space:nowrap}.allab{width:42px;font-size:12px;color:var(--muted)}
-.alseg{display:flex;flex-wrap:wrap}.alseg button{flex:1 1 auto;padding:0 10px}.aldlg .chk{white-space:nowrap;display:flex;align-items:center;gap:7px;color:var(--fg);font-size:13px;cursor:pointer}
+.alseg{display:grid;grid-template-columns:1fr 1fr}.alseg button{flex:1 1 auto;padding:0 10px}.aldlg .chk{white-space:nowrap;display:flex;align-items:center;gap:7px;color:var(--fg);font-size:13px;cursor:pointer}
 .alrow:has(#alTf){grid-template-columns:96px 120px 1fr}
 .alpops{position:fixed;bottom:70px;right:16px;z-index:70;display:flex;flex-direction:column-reverse;gap:8px;width:300px;pointer-events:none}
 .alpop{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;box-shadow:var(--shadow);padding:8px 10px;display:flex;flex-direction:column;gap:4px;animation:alin .18s ease-out}
@@ -944,7 +944,7 @@ function createPane(i){
   chart.subscribeCrosshairMove(param=>onCrosshair(p,param));
   el.addEventListener("pointerdown",()=>setActive(p.i),true);
   el.addEventListener("pointerenter",()=>hoverPane=p.i);
-  el.addEventListener("pointerleave",()=>{if(hoverPane===p.i){hoverPane=-1;p.selX=null;p.dirty=true;if(G.sync)panes.forEach(q=>{if(q!==p)q.chart.clearCrosshairPosition()})}});
+  el.addEventListener("pointerleave",()=>{if(p.hoverId){p.hoverId=null;p.dirty=true}if(hoverPane===p.i){hoverPane=-1;p.selX=null;p.dirty=true;if(G.sync)panes.forEach(q=>{if(q!==p)q.chart.clearCrosshairPosition()})}});
   attachPointer(p);addResetBtn(p);addCloseBtn(p);bindRangeSync(p);bindPlus(p);
   return p;
 }
@@ -1424,7 +1424,8 @@ function drawOverlay(p,ps){
   const ds=dsOf(p),s=S();
   drawSessionMarks(p,g,pw,ph,ds);try{drawTTFM(p,g,pw,ph)}catch(e){}
   if(gb){gb.save();gb.beginPath();gb.rect(0,0,pw,ph);gb.clip();gb.font=g.font;gb.textBaseline="middle"}
-  if(!G.hideDraw){const sec=tfSec(p);(G.drawings[ds.id]||[]).forEach(d=>{if(!visOK(d,sec))return;drawShape(p,d.below&&gb?gb:g,d,pw,ph,ds,g);geoSave(p,d);if(p.hoverId===d.id&&!(selected&&selected.id===d.id)&&!d._sq&&!G.lockAll&&!d.locked){g.save();g.globalAlpha=.75;(d._hs||[]).forEach(h=>handle(g,h[0],h[1],d.color||css("--info")));g.restore()}})}
+  if(!G.hideDraw){const sec=tfSec(p);(G.drawings[ds.id]||[]).forEach(d=>{if(!visOK(d,sec))return;// TradingView: a drawing sent behind the candles comes to the front while the mouse is over it
+    drawShape(p,d.below&&gb&&p.hoverId!==d.id?gb:g,d,pw,ph,ds,g);geoSave(p,d);if(p.hoverId===d.id&&!(selected&&selected.id===d.id)&&!d._sq&&!G.lockAll&&!d.locked){g.save();g.globalAlpha=.75;(d._hs||[]).forEach(h=>handle(g,h[0],h[1],d.color||css("--info")));g.restore()}})}
   if(p._temp)drawShape(p,g,p._temp,pw,ph,ds);
   if(!selectMode){drawAlerts(p,g,pw,ph,ds);drawReplayTrade(p,g,pw,ph,ds);
     if(csOn("posOn",true)){s.orders.filter(o=>o.ds===ds.id).forEach(o=>drawOrder(p,g,o,pw,ph,ds,false));
@@ -2924,7 +2925,7 @@ function openChartMenu(p,cx,cy,q){const price=pOf(p,q.y);if(price==null)return;c
 
 // ---- + button on the price scale ----
 function bindPlus(p){const el=p.chartEl;if(el._plus)return;const b=document.createElement("button");b.className="plusbtn";b.type="button";b.textContent="+";b.setAttribute("aria-label","Add an alert, order or line at this price");b.title="Add alert, order or line";b.hidden=true;el.appendChild(b);el._plus=b;
-  el.addEventListener("pointermove",e=>{if(e.target===b)return;const r=el.getBoundingClientRect(),y=e.clientY-r.top,x=e.clientX-r.left;if(!p.pw||x>p.pw||y<0||y>p.ph||G.view!=="chart"){b.hidden=true;return}b.hidden=false;b.style.top=(y-9)+"px";b.style.left=(p.pw-20)+"px";b._y=y});
+  el.addEventListener("pointermove",e=>{if(e.target===b)return;const r=el.getBoundingClientRect(),y=e.clientY-r.top,x=e.clientX-r.left;if(!p.pw||x>el.clientWidth||y<0||y>p.ph||G.view!=="chart"){b.hidden=true;return}b.hidden=false;b.style.top=(y-9)+"px";b.style.left=(p.pw-13)+"px";b._y=y});
   el.addEventListener("pointerleave",()=>{b.hidden=true});
   b.addEventListener("click",e=>{e.stopPropagation();const price=pOf(p,b._y);if(price==null)return;const r=b.getBoundingClientRect();// TradingView: the + offers an alert at that price first, then orders, then a horizontal line
     const ds=dsOf(p),px=price.toFixed(ds.dec),it=(a,t,s)=>'<button class="mi" data-cm="'+a+'"><b>'+t+"</b>"+(s?"<small>"+s+"</small>":"")+"</button>";
