@@ -1361,17 +1361,18 @@ function bindRbar(){const bar=$("rbar"),grip=$("rbarGrip");if(!bar||!grip)return
 // ================= coordinates =================
 function xOf(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p);
   // TradingView: a drawing point sits on the candle that contains its time (on the daily, 00:00 and 09:30 are the same candle)
-  const A=p.A,ds=dsOf(p);if(A&&ds&&ds.times&&ds.times.length){const j=lastLE(ds.times,t);if(j>=0&&j<=p.idx&&A.incl[j]&&t<ds.times[j]+Math.max(ds.baseSec,60)*(j<p.idx&&j<ds.times.length-1?1.5:1)){const b=A.bucketOf[j]-p.start;if(b>=0&&b<n)return lgToX(p,b)}}
+  const A=p.A,ds=dsOf(p);if(A&&ds&&ds.times&&ds.times.length){const j=lastLE(ds.times,t);if(j>=0&&j<=p.idx&&A.incl[j]&&t<ds.times[j]+Math.max(ds.baseSec,60)*(j<p.idx&&j<ds.times.length-1?1.5:1)){const b=A.bucketOf[j]-p.start;if(b<n)return lgToX(p,b)}}
   const i=lastLE(v,t,"time");let lg;
   // no base data (live charts load each timeframe on its own): still snap to the candle that holds the time; future times snap to future candle slots
-  if(i<0)lg=(t-v[0].time)/sec;else if(i===n-1)lg=i+Math.floor((t-v[i].time)/sec+1e-9);else lg=i;
+  // older than the loaded window: count real candles in the full history (nights and weekends have none), not clock time
+  if(i<0){const ag=A&&A.agg,k=ag&&ag.length?lastLE(ag,t,"time"):-1;lg=k>=0?k-p.start:(t-v[0].time)/sec}else if(i===n-1)lg=i+Math.floor((t-v[i].time)/sec+1e-9);else lg=i;
   return lgToX(p,lg)}
 function lgToX(p,lg){const ts=p.chart.timeScale(),f=Math.floor(lg),a=ts.logicalToCoordinate(f);if(a==null)return null;if(lg===f)return a;const b=ts.logicalToCoordinate(f+1);return b==null?a:a+(lg-f)*(b-a)}
 function xToLg(p,x){const ts=p.chart.timeScale(),L=ts.coordinateToLogical(x);if(L==null)return null;const f=Math.round(L),a=ts.logicalToCoordinate(f),b=ts.logicalToCoordinate(f+1);if(a==null||b==null||b===a)return L;return f+(x-a)/(b-a)}
 function tOf(p,x,snap){const v=p.view,n=v.length,sec=tfSec(p);let lg=xToLg(p,x);if(lg==null||!n)return S().T;if(snap)lg=Math.round(lg);const i=Math.floor(lg),last=n-1;
   if(i<0)return v[0].time+lg*sec;if(i>=last)return v[last].time+(lg-last)*sec;return v[i].time+(lg-i)*(v[i+1].time-v[i].time)}
-function tToLg(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p),i=lastLE(v,t,"time");if(i<0)return(t-v[0].time)/sec;if(i===n-1)return i+(t-v[i].time)/sec;return i+Math.min(.999,(t-v[i].time)/(v[i+1].time-v[i].time))}
-function lgToT(p,lg){const v=p.view,n=v.length,sec=tfSec(p);if(!n)return null;const i=Math.floor(lg),last=n-1;if(i<0)return Math.round(v[0].time+lg*sec);if(i>=last)return Math.round(v[last].time+(lg-last)*sec);return Math.round(v[i].time+(lg-i)*(v[i+1].time-v[i].time))}
+function tToLg(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p),i=lastLE(v,t,"time");if(i<0){const ag=p.A&&p.A.agg,k=ag&&ag.length?lastLE(ag,t,"time"):-1;if(k>=0&&k+1<ag.length)return k-p.start+Math.min(.999,(t-ag[k].time)/(ag[k+1].time-ag[k].time));return(t-v[0].time)/sec}if(i===n-1)return i+(t-v[i].time)/sec;return i+Math.min(.999,(t-v[i].time)/(v[i+1].time-v[i].time))}
+function lgToT(p,lg){const v=p.view,n=v.length,sec=tfSec(p);if(!n)return null;const i=Math.floor(lg),last=n-1;if(i<0){const ag=p.A&&p.A.agg,g=p.start+i;if(ag&&g>=0&&g+1<ag.length)return Math.round(ag[g].time+(lg-i)*(ag[g+1].time-ag[g].time));return Math.round(v[0].time+lg*sec)}if(i>=last)return Math.round(v[last].time+(lg-last)*sec);return Math.round(v[i].time+(lg-i)*(v[i+1].time-v[i].time))}
 // move a time by a number of candles (keeps a drawing the same width across weekends and session gaps)
 // TradingView-style nudge: arrow keys move the selected drawing(s) one candle left/right or one price tick up/down
 function nudgeSel(k){const list=(multi.length?multi:[selected]).filter(d=>d&&!d.locked&&!G.lockAll);if(!list.length)return false;
