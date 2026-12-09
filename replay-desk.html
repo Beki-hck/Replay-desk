@@ -1674,7 +1674,7 @@ function attachPointer(p){
   function stop(e){e.preventDefault();e.stopPropagation()}
   function startCreate(type,q,e){
     const t=tOf(p,q.x,!["measure","prange"].includes(type));let pr=pOf(p,q.y);if(pr==null)return;pr=snapP(p,q,pr);const ds=dsOf(p);
-    const d={id:"d"+(G.nextId++),type,ds:ds.id,p1:{t,p:pr},color:["measure","prange"].includes(type)?null:type==="callout"?COLORS[0]:COLORS[1],w:1.5,dash:0};applyToolStyle(d);if(type==="airange")d.color="#a46bff";
+    const d={id:"d"+(G.nextId++),type,ds:ds.id,p1:{t,p:pr},color:["measure","prange"].includes(type)?null:type==="callout"?COLORS[0]:COLORS[1],w:1.5,dash:0};applyToolStyle(d,p);if(type==="airange")d.color="#a46bff";
     if(type==="long"||type==="short"){const dist=stopDist(ds,pr)||atrNow(ds)||pr*0.002,s=type==="long"?1:-1,rr=G.risk.tpUnit==="R"&&G.risk.tpVal>0?G.risk.tpVal:2;d.sl=pr-s*dist;d.tp=pr+s*dist*rr;const x2=lgToX(p,(xToLg(p,q.x)||0)+20);d.p2={t:x2!=null?tOf(p,x2,true):t+tfSec(p)*20,p:pr};pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
     if(type==="text"||type==="callout"){d.text="";if(type==="text"){if(d.tw==null)d.tw=260;if(d.wrap==null)d.wrap=true;if(d.tsize==null)d.tsize=14}pushDrawing(d);doneTool();markDirty(p);editText(p,d);return}
     if(ONE_CLICK.includes(type)){pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
@@ -2287,10 +2287,10 @@ function unitOfSec(s){return s<3600?"m":s<86400?"h":s<604800?"D":s<2419200?"W":"
 const VIS_U=[["m","Minutes",1,59,60],["h","Hours",1,24,3600],["D","Days",1,366,86400],["W","Weeks",1,52,604800],["M","Months",1,12,2592000]];
 function visU(d){const v=d.vis,U={};VIS_U.forEach(([k,,mn,mx,us])=>{let r={on:true,lo:mn,hi:mx};if(v&&v.u){if(v.u[k])r=Object.assign(r,v.u[k])}else if(v){if(v.units&&v.units[k]===false)r.on=false;if(v.lo){if(v.lo>mx*us)r.on=false;else r.lo=clamp(Math.ceil(v.lo/us),mn,mx)}if(v.hi){if(v.hi<mn*us)r.on=false;else r.hi=clamp(Math.floor(v.hi/us),mn,mx)}if(r.lo>r.hi)r.on=false}U[k]=r});return U}
 function setVisU(d,U){if(VIS_U.every(([k,,mn,mx])=>U[k].on&&U[k].lo===mn&&U[k].hi===mx))delete d.vis;else d.vis={u:U}}
-function visQuick(d,p,q){if(q==="all"){delete d.vis;return}const sec=tfSec(p),k=unitOfSec(sec),ki=VIS_U.findIndex(x=>x[0]===k),n=Math.round(sec/VIS_U[ki][4]),U={};
+function visQuick(d,p,q){if(q==="all"){delete d.vis;delete d.visq;return}d.visq=q;const sec=tfSec(p),k=unitOfSec(sec),ki=VIS_U.findIndex(x=>x[0]===k),n=Math.round(sec/VIS_U[ki][4]),U={};
   VIS_U.forEach(([u,,mn,mx],i)=>{const r=U[u]={on:true,lo:mn,hi:mx};if(q==="only"){if(i!==ki)r.on=false;else{r.lo=n;r.hi=n}}else if(q==="up"){if(i<ki)r.on=false;else if(i===ki)r.lo=n}else if(q==="down"){if(i>ki)r.on=false;else if(i===ki)r.hi=n}});d.vis={u:U}}
 function visPaneHTML(d){const U=visU(d);return'<div class="vgrid">'+VIS_U.map(([k,l,mn,mx])=>{const r=U[k],a=' min="'+mn+'" max="'+mx+'"';return'<label class="toggle"><input type="checkbox" data-vu="'+k+'"'+(r.on?" checked":"")+"> "+l+'</label><input type="number" class="vnum" data-vlo="'+k+'"'+a+' value="'+r.lo+'" aria-label="'+l+' from"><span class="dual"><input type="range" data-vlo="'+k+'"'+a+' value="'+r.lo+'" aria-label="'+l+' from"><input type="range" data-vhi="'+k+'"'+a+' value="'+r.hi+'" aria-label="'+l+' to"></span><input type="number" class="vnum" data-vhi="'+k+'"'+a+' value="'+r.hi+'" aria-label="'+l+' to">'}).join("")+'</div><label class="toggle"><input type="checkbox" data-vhide'+(d.hidden?" checked":"")+"> Hide this drawing</label>"}
-function bindVis(root,d,upd){root.addEventListener("input",e=>{const t=e.target;if(t.dataset.vhide!=null){d.hidden=t.checked;upd();return}const k=t.dataset.vu||t.dataset.vlo||t.dataset.vhi;if(!k)return;const U=visU(d),r=U[k],row=VIS_U.find(x=>x[0]===k);if(!row)return;
+function bindVis(root,d,upd){root.addEventListener("input",e=>{const t=e.target;if(t.dataset.vhide!=null){d.hidden=t.checked;upd();return}if(t.dataset.vu||t.dataset.vlo!=null||t.dataset.vhi!=null)d.visq=null;const k=t.dataset.vu||t.dataset.vlo||t.dataset.vhi;if(!k)return;const U=visU(d),r=U[k],row=VIS_U.find(x=>x[0]===k);if(!row)return;
   if(t.dataset.vu)r.on=t.checked;else{if(t.value==="")return;let v=Math.round(+t.value);if(!isFinite(v))return;v=clamp(v,row[2],row[3]);if(t.dataset.vlo!=null){r.lo=v;if(r.hi<v)r.hi=v}else{r.hi=v;if(r.lo>v)r.lo=v}r.on=true;const cb=root.querySelector('[data-vu="'+k+'"]');if(cb)cb.checked=true}
   root.querySelectorAll('[data-vlo="'+k+'"]').forEach(x=>{if(x!==t)x.value=r.lo});root.querySelectorAll('[data-vhi="'+k+'"]').forEach(x=>{if(x!==t)x.value=r.hi});setVisU(d,U);upd()})}
 // bar numbers for the Coordinates tab (TradingView counts bars from the first loaded bar)
@@ -2310,7 +2310,7 @@ function visLabel(d){const v=d.vis;if(!v)return"All timeframes";if(v.u){const U=
 function visPop(anchor,d,p){
   const el=openPop(anchor,"campop cmenu vispop",[["up","Current interval and above"],["down","Current interval and below"],["only","Current interval only"],["all","All intervals"]].map(([k,l])=>'<button class="mi" data-vq="'+k+'"><b>'+l+"</b></button>").join("")+'<hr class="mihr"><button class="mi" data-vq="custom"><b>Custom…</b></button>');
   if(!el)return;el.setAttribute("aria-label","Visibility on intervals");
-  el.addEventListener("click",e=>{const b=e.target.closest("[data-vq]");if(!b)return;const q=b.dataset.vq;closePop();if(q==="custom"){drawSettings(d,p);const t=document.querySelector('#dialog [data-gt="vis"]');if(t)t.click();return}visQuick(d,p,q);markDirty();panes.forEach(positionFloat);save()});
+  el.addEventListener("click",e=>{const b=e.target.closest("[data-vq]");if(!b)return;const q=b.dataset.vq;closePop();if(q==="custom"){drawSettings(d,p);const t=document.querySelector('#dialog [data-gt="vis"]');if(t)t.click();return}visQuick(d,p,q);rememberStyle(d);markDirty();panes.forEach(positionFloat);save()});
 }
 
 // ================= time format =================
@@ -2751,7 +2751,9 @@ function rememberStyle(d){if(!d||!d.type)return;G.toolStyle=G.toolStyle||{};cons
   const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(tt,st);
   if(d.type==="gann"&&d.gann)G.gannDefault=JSON.parse(JSON.stringify(d.gann));if(d.type==="fib"&&d.fib)G.fibDefault=JSON.parse(JSON.stringify(d.fib));
   if((d.type==="long"||d.type==="short")&&d.ls){const o={};["tpc","slc","fop","labels"].forEach(k=>{if(d.ls[k]!=null)o[k]=d.ls[k]});G.lsDefault=Object.assign({},G.lsDefault,o)}save()}
-function applyToolStyle(d){const s=(G.toolStyle||{})[d.type];if(s){const c=JSON.parse(JSON.stringify(s));delete c.text;Object.assign(d,c)}const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(d,JSON.parse(JSON.stringify(tt)));if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault)}
+function visFollow(d,p){p=p||activePane();if(!p)return;if(d.visq)visQuick(d,p,d.visq);
+  if(d.vis&&!visOK(d,tfSec(p))){delete d.vis;d.visq=null}}
+function applyToolStyle(d,p){const s=(G.toolStyle||{})[d.type];if(s){const c=JSON.parse(JSON.stringify(s));delete c.text;Object.assign(d,c)}const tt=(G.toolTpl||{})[d.type];if(tt)Object.assign(d,JSON.parse(JSON.stringify(tt)));if((d.type==="long"||d.type==="short")&&G.lsDefault)d.ls=Object.assign({},G.lsDefault);visFollow(d,p)}
 
 // ================= Shift = straight lines =================
 const STRAIGHT=["trend","ray","ext","arrow","channel","fib","rect","ellipse"];
@@ -3166,7 +3168,7 @@ function mkSetPts(d,abs){d.pts=abs.map(a=>({dt:a.t-d.p1.t,dp:a.p-d.p1.p}));d.p2=
 function mkFinish(){if(!mk)return;const{d,abs,p}=mk;mk=null;if(abs.length<2||(d.type==="pitch"&&abs.length<3)){const l=G.drawings[d.ds]||[],i=l.indexOf(d);if(i>=0)l.splice(i,1);toast(d.type==="pitch"?"A pitchfork needs 3 clicks.":"Cancelled.")}else{mkSetPts(d,abs);select(d,d.ds)}p.chart.applyOptions({handleScroll:true,handleScale:true});doneTool();markDirty();save()}
 window.addEventListener("pointerdown",e=>{if(e.button!==0||!MULTI_PT.includes(tool))return;const p=mkPane(e);if(!p||(e.target.closest&&e.target.closest(".floatbar,button,input,select,textarea,.legend")))return;const q=mkQ(p,e);if(q.x>(p.pw||0))return;
   e.preventDefault();e.stopPropagation();const a=mkPt(p,q);if(!a)return;
-  if(!mk){const ds=dsOf(p),d={id:"d"+(G.nextId++),type:tool,ds:ds.id,p1:{t:a.t,p:a.p},color:COLORS[1],w:tool==="brush"?2:1.5,dash:0};applyToolStyle(d);mk={d,abs:[a,a],p,drag:tool==="brush"};mkSetPts(d,mk.abs);pushDrawing(d);p.chart.applyOptions({handleScroll:false,handleScale:false});try{p.chartEl.setPointerCapture(e.pointerId)}catch(_){}markDirty(p);return}
+  if(!mk){const ds=dsOf(p),d={id:"d"+(G.nextId++),type:tool,ds:ds.id,p1:{t:a.t,p:a.p},color:COLORS[1],w:tool==="brush"?2:1.5,dash:0};applyToolStyle(d,p);mk={d,abs:[a,a],p,drag:tool==="brush"};mkSetPts(d,mk.abs);pushDrawing(d);p.chart.applyOptions({handleScroll:false,handleScale:false});try{p.chartEl.setPointerCapture(e.pointerId)}catch(_){}markDirty(p);return}
   if(mk.p!==p)return;mk.abs[mk.abs.length-1]=a;mk.abs.push(a);if(mk.d.type==="pitch"&&mk.abs.length>3){mk.abs.pop();mkFinish();return}mkSetPts(mk.d,mk.abs);markDirty(p)},true);
 window.addEventListener("pointermove",e=>{if(!mk)return;const p=mk.p,q=mkQ(p,e),a=mkPt(p,q);if(!a)return;if(mk.drag){if(e.buttons&1){const l=mk.abs[mk.abs.length-1],X=xOf(p,l.t),Y=yOf(p,l.p);if(X==null||Math.hypot(q.x-X,q.y-Y)>3)mk.abs.push(a)}}else mk.abs[mk.abs.length-1]=a;mkSetPts(mk.d,mk.abs);markDirty(p)},true);
 window.addEventListener("pointerup",e=>{if(mk&&mk.drag){mk.abs.push(mk.abs[mk.abs.length-1]);mkFinish()}},true);
@@ -3256,8 +3258,8 @@ function genericSettings(d,p){p=p||activePane();const ds=DS[d.ds]||dsOf(p),orig=
   $("gsTpl").onchange=e=>{const v=e.target.value;e.target.value="";if(v==="__save")return saveTemplateUI(d,()=>genericSettings(d,p));if(v==="__default"){rememberStyle(d);G.toolStyle[T]=Object.assign(G.toolStyle[T]||{},pickStyle(d));save();return toast("New "+name.toLowerCase()+"s will use this style.")}const t=tpl[+v];if(t){applyTpl(d,t);closeModal();upd();genericSettings(d,p)}};
   $("gsCancel").onclick=()=>{const o=JSON.parse(orig);Object.keys(d).forEach(k=>{if(k[0]!=="_"&&!(k in o))delete d[k]});Object.assign(d,o);closeModal();markDirty();panes.forEach(positionFloat);const[ps,pt]=JSON.parse(prevStyle);G.toolStyle=G.toolStyle||{};if(ps)G.toolStyle[T]=ps;else delete G.toolStyle[T];if(G.toolTpl){if(pt)G.toolTpl[T]=pt;else delete G.toolTpl[T]}save()};
   $("gsOk").onclick=()=>{closeModal();rememberStyle(d);upd();save()}}
-function pickStyle(d,withText){const s={};STYLE_KEYS.forEach(k=>{if(d[k]!==undefined)s[k]=d[k]});if(withText&&d.text!=null)s.text=d.text;if(d.fib)s.fib=JSON.parse(JSON.stringify(d.fib));if(d.gann)s.gann=JSON.parse(JSON.stringify(d.gann));return s}
-function applyTpl(d,t){Object.assign(d,JSON.parse(JSON.stringify(t.s)));markDirty();save();panes.forEach(positionFloat)}
+function pickStyle(d,withText){const s={};STYLE_KEYS.forEach(k=>{if(d[k]!==undefined)s[k]=d[k]});s.vis=d.vis?JSON.parse(JSON.stringify(d.vis)):null;s.visq=d.visq||null;if(withText&&d.text!=null)s.text=d.text;if(d.fib)s.fib=JSON.parse(JSON.stringify(d.fib));if(d.gann)s.gann=JSON.parse(JSON.stringify(d.gann));return s}
+function applyTpl(d,t){Object.assign(d,JSON.parse(JSON.stringify(t.s)));if(d.visq)visQuick(d,activePane(),d.visq);markDirty();save();panes.forEach(positionFloat)}
 function tplPop(anchor,d){const T=d.type,L=((G.drawTemplates||{})[T]||[]);
   const el=openPop(anchor,"campop cmenu tplpop",'<button class="mi" data-tp="save"><b>Save drawing template as…</b></button><button class="mi" data-tp="def"><b>Apply default drawing template</b></button>'+(L.length?'<hr class="mihr">'+L.map((t,i)=>'<div class="tplrow"><button class="mi" data-tp="a'+i+'"><b>'+esc(t.name)+'</b></button><button class="btn icon sm ghost" data-tpx="'+i+'" aria-label="Remove template '+esc(t.name)+'">✕</button></div>').join(""):'<p class="muted tplnone">No saved templates for this tool yet.</p>'));if(!el)return;el.setAttribute("aria-label","Drawing templates");
   el.addEventListener("click",e=>{const x=e.target.closest("[data-tpx]");if(x){L.splice(+x.dataset.tpx,1);save();closePop();tplPop(anchor,d);return}const b=e.target.closest("[data-tp]");if(!b)return;const k=b.dataset.tp;closePop();
