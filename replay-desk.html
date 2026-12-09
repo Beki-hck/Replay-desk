@@ -512,7 +512,7 @@ body.live #ticketSlot::before{content:"Practice trading works in replay mode. Li
 .livebtn[data-st=wait] .ldot{background:#ffb547}.livebtn[data-st=err] .ldot{background:var(--down)}
 .livebtn[aria-pressed=true]{border-color:var(--accent)}#liveTxt{font-variant-numeric:tabular-nums}
 .tt-body{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}.tt-grp{border:1px solid var(--line);border-radius:10px;padding:6px 10px}.tt-grp summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0}.tt-grp .frow{min-height:30px}.tt-chk input{margin-right:6px}
-.tvdlg{width:min(520px,100%)}.tvtabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:-4px 0 0}.tvtabs button{all:unset;padding:6px 0;font-weight:600;font-size:13px;border-bottom:2px solid transparent;cursor:pointer}.tvtabs .on{border-color:var(--fg)}
+.tvdlg{width:min(520px,100%)}.codedlg{width:min(920px,100%)}.codeview{margin:8px 0 12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;white-space:pre;tab-size:2;user-select:text}.codemeta{font-size:12px}.tvtabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:-4px 0 0}.tvtabs button{all:unset;padding:6px 0;font-weight:600;font-size:13px;border-bottom:2px solid transparent;cursor:pointer}.tvtabs .on{border-color:var(--fg)}
 .tvbody{gap:2px;max-height:62vh;padding-right:4px}.tvgrp{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin:14px 0 4px}.tvgrp:first-child{margin-top:4px}
 .tvrow{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px}.tvrow .tvl{flex:1;min-width:0}.tvrow .tvc{display:flex;align-items:center;gap:6px}.tvinl{flex-wrap:wrap}
 .tvchk{display:inline-flex;align-items:center;gap:7px;cursor:pointer}.tvchk input{width:16px;height:16px;accent-color:var(--fg);margin:0}.tvlbl{color:var(--muted);font-size:12.5px}
@@ -1049,9 +1049,9 @@ function renderLegends(){
     const c=cfg(p),lg=p.el.querySelector(".legend"),ds=dsOf(p);
     const syms=Object.values(DS).map(d=>'<option value="'+esc(d.id)+'"'+(d.id===c.ds?" selected":"")+">"+esc(d.symbol)+(d.source==="csv"&&Object.values(DS).some(x=>x!==d&&x.symbol===d.symbol)?" (imported)":"")+"</option>").join("");
     lg.innerHTML='<div class="lrow">'+legendTitle(c)+(c.sess==="RTH"?'<span class="sessTag" title="Regular trading hours only">RTH</span>':"")+'<span class="ohlc"></span></div>'+otbHTML()+
-      '<div class="lrow inds">'+c.ind.map((ind,k)=>'<span class="ichip'+(ind.hidden?" off":"")+'"><i style="background:'+ind.color+'"></i><span class="iname">'+esc(indLabel(ind))+'</span><span class="ival" data-k="'+k+'"></span><button data-vis="'+k+'" aria-pressed="'+!ind.hidden+'" aria-label="'+(ind.hidden?"Show ":"Hide ")+esc(indLabel(ind))+'" title="'+(ind.hidden?"Show":"Hide")+'">'+(ind.hidden?EYE_OFF:EYE)+'</button><button data-edit="'+k+'" aria-label="Settings for '+esc(indLabel(ind))+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><button data-del="'+k+'" aria-label="Remove '+esc(indLabel(ind))+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>').join("")+'</div>';
+      '<div class="lrow inds">'+c.ind.map((ind,k)=>'<span class="ichip'+(ind.hidden?" off":"")+'"><i style="background:'+ind.color+'"></i><span class="iname">'+esc(indLabel(ind))+'</span><span class="ival" data-k="'+k+'"></span><button data-vis="'+k+'" aria-pressed="'+!ind.hidden+'" aria-label="'+(ind.hidden?"Show ":"Hide ")+esc(indLabel(ind))+'" title="'+(ind.hidden?"Show":"Hide")+'">'+(ind.hidden?EYE_OFF:EYE)+'</button><button data-edit="'+k+'" aria-label="Settings for '+esc(indLabel(ind))+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><button data-code="'+k+'" aria-label="View code of '+esc(indLabel(ind))+'" title="View / copy code"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></button><button data-del="'+k+'" aria-label="Remove '+esc(indLabel(ind))+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>').join("")+'</div>';
     lg.querySelector(".ltitle").onclick=e=>openSymSearch(p,e.currentTarget);applyScale(p);
-    lg.onclick=e=>{const ed=e.target.closest("[data-edit]"),de=e.target.closest("[data-del]"),vi=e.target.closest("[data-vis]");
+    lg.onclick=e=>{const cd=e.target.closest("[data-code]");if(cd){showIndCode(p,+cd.dataset.code);return}const ed=e.target.closest("[data-edit]"),de=e.target.closest("[data-del]"),vi=e.target.closest("[data-vis]");
       if(vi){const ind=c.ind[+vi.dataset.vis];ind.hidden=!ind.hidden;rebuildIndicators(p);fullRender(p,true);renderLegends();save();return}
       if(de){c.ind.splice(+de.dataset.del,1);rebuildIndicators(p);fullRender(p);renderLegends();save()}else if(ed)openIndEditor(p,+ed.dataset.edit)};
     bindOTB(p);p.ohlc=lg.querySelector(".ohlc");showOHLC(p,p.view[p.view.length-1]);
@@ -1361,7 +1361,7 @@ function bindRbar(){const bar=$("rbar"),grip=$("rbarGrip");if(!bar||!grip)return
 // ================= coordinates =================
 function xOf(p,t){const v=p.view,n=v.length;if(!n||t==null)return null;const sec=tfSec(p);
   // TradingView: a drawing point sits on the candle that contains its time (on the daily, 00:00 and 09:30 are the same candle)
-  const A=p.A,ds=dsOf(p);if(A&&ds&&ds.times&&ds.times.length){const j=lastLE(ds.times,t);if(j>=0&&j<=p.idx&&A.incl[j]&&t<ds.times[j]+Math.max(ds.baseSec,60)*1.5){const b=A.bucketOf[j]-p.start;if(b>=0&&b<n)return lgToX(p,b)}}
+  const A=p.A,ds=dsOf(p);if(A&&ds&&ds.times&&ds.times.length){const j=lastLE(ds.times,t);if(j>=0&&j<=p.idx&&A.incl[j]&&t<ds.times[j]+Math.max(ds.baseSec,60)*(j<p.idx&&j<ds.times.length-1?1.5:1)){const b=A.bucketOf[j]-p.start;if(b>=0&&b<n)return lgToX(p,b)}}
   const i=lastLE(v,t,"time");let lg;
   // no base data (live charts load each timeframe on its own): still snap to the candle that holds the time; future times snap to future candle slots
   if(i<0)lg=(t-v[0].time)/sec;else if(i===n-1)lg=i+Math.floor((t-v[i].time)/sec+1e-9);else lg=i;
@@ -3577,8 +3577,9 @@ function openIndEditor(p,k){if(cfg(p).ind[k]&&PINE[cfg(p).ind[k].type])return tt
   const ind=cfg(p).ind[k],def=IND[ind.type];
   let body='<div class="params">'+Object.entries(ind.params).filter(([n])=>n!=="code").map(([n,v])=>'<label>'+esc(n)+'<input type="number" step="any" data-p="'+esc(n)+'" value="'+v+'"></label>').join("")+'<label>Color '+cbtn('data-colorbtn data-v="'+esc(ind.color)+'"',ind.color,"Indicator color")+"</label></div>";
   if(def.custom)body+='<label class="params" style="flex-direction:column">Name<input type="text" data-title value="'+esc(ind.title||"")+'"></label><textarea data-code spellcheck="false" aria-label="Script" style="font-family:var(--font-num);font-size:12px;min-height:220px">'+esc(ind.params.code||"")+"</textarea>";
-  modal("<h3>"+esc(def.name)+' settings<button class="btn icon sm" data-close aria-label="Close">✕</button></h3>'+body+'<div class="inl"><button class="btn solid" id="indApply">Apply</button>'+(def.custom?'<button class="btn" id="indSave">Save to My indicators</button>':"")+"</div>");
+  modal("<h3>"+esc(def.name)+' settings<button class="btn icon sm" data-close aria-label="Close">✕</button></h3>'+body+'<div class="inl"><button class="btn solid" id="indApply">Apply</button><button class="btn" id="indCode">View code</button>'+(def.custom?'<button class="btn" id="indSave">Save to My indicators</button>':"")+"</div>");
   const cb=$("dialog").querySelector("[data-colorbtn]");cb.onclick=()=>colorPop(cb,{color:cb.dataset.v},c=>{cb.dataset.v=c;cb.querySelector("span").style.background=c});
+  $("indCode").onclick=()=>showIndCode(p,k);
   if(def.custom)$("indSave").onclick=()=>{const dlg=$("dialog");saveMyInd({title:dlg.querySelector("[data-title]").value||"Custom",params:{code:dlg.querySelector("[data-code]").value},color:cb.dataset.v})};
   $("indApply").onclick=()=>{const dlg=$("dialog");dlg.querySelectorAll("[data-p]").forEach(i=>{const v=+i.value;if(isFinite(v)&&v>0)ind.params[i.dataset.p]=v});ind.color=dlg.querySelector("[data-colorbtn]").dataset.v;
     if(def.custom){ind.title=dlg.querySelector("[data-title]").value||"Custom";ind.params.code=dlg.querySelector("[data-code]").value;ind.fn=compileCustom(ind.params.code);ind._err=0}
@@ -4385,6 +4386,13 @@ function ttRun(p,P){
     else{const lc=ttNew(col,30);g.top=mkLine(x,top,i,top,lc,0);g.bot=mkLine(x,bot,i,bot,lc,0);g.nm=dn+(top===prevC?" close":" open");g.nm2=dn+(bot===prevC?" close":" open");g.lb=mkLabel(i,top,g.nm,lc);g.lb2=mkLabel(i,bot,g.nm2,lc)}
     if(P.GP_CE)g.ce=mkLine(x,(top+bot)/2,i,(top+bot)/2,ttNew(col,30),1);
     arr.push(g);while(arr.length>keep){const o=arr.shift();[o.bx,o.ce,o.top,o.bot,o.lb,o.lb2].forEach(del)}};
+  // NDOG / NWOG anchors read from the base (1-minute) bars, so every chart timeframe uses the same prices:
+  // close = last bar that starts before 17:00 New York, open = first bar at or after 18:00 New York (the new trading day).
+  const BT=ds.times,BB=ds.bars;
+  const gapAnchors=(key,t)=>{if(!BT||!BB||!BB.length)return null;const y=Math.floor(key/10000),mo=Math.floor(key/100)%100,d=key%100;
+    const loc=Date.UTC(y,mo,d)/1000-6*3600;let B=loc-tzOff(loc,TZ);B=loc-tzOff(B,TZ);
+    const k=lastLE(BT,B-1)+1,j=lastLE(BT,B-3600-1);if(j<0||k<=j||k>=BB.length||BT[k]>t+CH-1||B-BT[j]>4*86400)return null;
+    return{c:BB[j].c,o:BB[k].o}};
   const extG=(arr,i)=>arr.forEach(g=>{if(g.bx)g.bx.x2=i;if(g.top){g.top.x2=i;g.bot.x2=i}if(g.ce)g.ce.x2=i;if(g.lb)g.lb.x=i;if(g.lb2)g.lb2.x=i});
   let offH=null,off=0;
   for(let i=0;i<n;i++){const b=v[i],t=b.time;const hr=Math.floor(t/3600);if(hr!==offH){offH=hr;off=tzOff(t,TZ)}
@@ -4423,7 +4431,7 @@ function ttRun(p,P){
     if(INTRA&&ny.getUTCHours()<17)c17=b.close;
     const inRthRaw=rthF(nm),rthStart=inRthRaw&&!prevInRth;prevInRth=inRthRaw;
     if(INTRA){if(rthStart&&P.RG_ON)fgap(rG,+P.RG_N,rthCloseBar,rthClose,b.open,P.RG_C,"RTH gap",P.RG_STY,i,ny);
-      if(NEWDAY&&i>0){if(NEWWEEK&&P.WG_ON)fgap(wG,+P.WG_N,i,c17,b.open,P.WG_C,"NWOG",P.DW_STY,i,ny);else if(!NEWWEEK&&P.DG_ON)fgap(dG,+P.DG_N,i,c17,b.open,P.DG_C,"NDOG",P.DW_STY,i,ny)}
+      if(NEWDAY&&i>0){const ga=gapAnchors(key,t);const gc=ga?ga.c:c17,go=ga?ga.o:b.open;if(NEWWEEK&&P.WG_ON)fgap(wG,+P.WG_N,i,gc,go,P.WG_C,"NWOG",P.DW_STY,i,ny);else if(!NEWWEEK&&P.DG_ON)fgap(dG,+P.DG_N,i,gc,go,P.DG_C,"NDOG",P.DW_STY,i,ny)}
       if(inRthRaw){rthClose=b.close;rthCloseBar=i}}
     extG(rG,i);extG(dG,i);extG(wG,i);
     // level upkeep
@@ -4667,6 +4675,59 @@ function tmRun(p,P){
   out.lines=out.lines.filter(x=>!x.del);out.boxes=out.boxes.filter(x=>!x.del);out.labels=out.labels.filter(x=>!x.del);return out}
 
 const PINE={ttfm:{run:(p,P)=>ttRun(p,P),defs:()=>ttDefaults(),schema:()=>TT_SCHEMA,name:"TTFM Levels"},ttm:{run:(p,P)=>tmRun(p,P),defs:()=>tmDefaults(),schema:()=>TM_SCHEMA,name:"TTFM Model"}};
+// ================= indicator code viewer =================
+// Lays out the app's compact source so it is readable: new lines after statements and blocks, two-space indents.
+function prettyJs(src){let o="",d=0,i=0,q=null,prev="";const st=[];const n=src.length;
+  const nl=()=>{o=o.replace(/[ \t]+$/,"");o+="\n"+"  ".repeat(Math.max(0,d))};
+  const word=()=>{const m=src.slice(i+1).match(/^\s*([A-Za-z_$]+)/);return m?m[1]:""};
+  while(i<n){const c=src[i];
+    if(q){o+=c;if(c==="\\"){o+=src[i+1]||"";i+=2;continue}if(c===q)q=null;i++;continue}
+    if(c==='"'||c==="'"||c==="`"){q=c;o+=c;prev=c;i++;continue}
+    if(c==="/"&&src[i+1]==="/"){let e=src.indexOf("\n",i);if(e<0)e=n;o+=src.slice(i,e);i=e;continue}
+    if(c==="/"&&src[i+1]==="*"){let e=src.indexOf("*/",i+2);e=e<0?n:e+2;o+=src.slice(i,e);i=e;continue}
+    if(c==="/"&&(prev===""||"(,=:[!&|?{};+-*%<>~^".includes(prev))){let j=i+1,cls=false;while(j<n){const h=src[j];if(h==="\\"){j+=2;continue}if(h==="[")cls=true;else if(h==="]")cls=false;else if(h==="/"&&!cls)break;else if(h==="\n")break;j++}
+      j++;while(/[a-z]/i.test(src[j]||""))j++;o+=src.slice(i,j);prev="/";i=j;continue}
+    if(c==="\n"){nl();i++;while(src[i]===" "||src[i]==="\t")i++;continue}
+    const top=st[st.length-1];
+    if(c==="("||c==="["){if(top)top.par++;o+=c;prev=c;i++;continue}
+    if(c===")"||c==="]"){if(top&&top.par>0)top.par--;o+=c;prev=c;i++;continue}
+    if(c==="{"){const tail=o.replace(/\s+$/,""),blk=/(\)|=>|\belse|\btry|\bdo|\bfinally)$/.test(tail)||(!top&&o.trim()==="");
+      st.push({blk,par:0});o+=c;prev=c;i++;if(blk){d++;nl();while(src[i]===" "||src[i]==="\n")i++}continue}
+    if(c==="}"){const b=st.pop();if(b&&b.blk){d--;nl();o+="}";i++;prev="}";const w=word();
+        if(/^(else|catch|finally|while)$/.test(w)){o+=" "}else if(src[i]&&!/[),;.\]:?]/.test(src[i])&&src[i]!=="\n"&&src[i]!=="}")nl();continue}
+      o+=c;prev=c;i++;continue}
+    if(c===";"&&(!top||(top.blk&&top.par===0))){o+=";";i++;prev=";";while(src[i]===" ")i++;if(src[i]&&src[i]!=="}"&&src[i]!=="\n")nl();continue}
+    o+=c;if(c!==" "&&c!=="\t")prev=c;i++}
+  return o.replace(/\n\s*\n\s*\n/g,"\n\n").trim()}
+const IND_SRC={
+  ttfm:()=>({TT_SCHEMA,ttDefaults,ttCol,ttNew,ttSessFn,TT_DN,tzOff,ttAtr,ttRun}),
+  ttm:()=>({TM_SCHEMA,tmDefaults,tmCorr,tmFindDs,tmKind,TM_FAM,tmIdxDs,tmBias,tmRun})};
+function srcPart(name,v){if(typeof v==="function"){const t=v.toString();return /^(async\s+)?function\b/.test(t)?t:"const "+name+"="+t+";"}
+  if(v instanceof RegExp)return"const "+name+"="+v+";";
+  if(Array.isArray(v)&&v.every(Array.isArray))return"const "+name+"=[\n"+v.map(x=>"  "+JSON.stringify(x)).join(",\n")+"\n];";
+  if(v&&typeof v==="object"&&!Array.isArray(v)){const ks=Object.keys(v);return"const "+name+"={\n"+ks.map(k=>"  "+JSON.stringify(k)+":"+(v[k] instanceof RegExp?String(v[k]):JSON.stringify(v[k]))).join(",\n")+"\n};"}
+  return"const "+name+"="+JSON.stringify(v)+";"}
+function indSource(ind){const P=PINE[ind.type],def=IND[ind.type];
+  const head=(nm,extra)=>"// "+nm+" (Nocta built-in indicator)\n// The JavaScript Nocta runs for this indicator. Viewing or copying it changes nothing.\n"+(extra?"// "+extra+"\n":"")+"\n";
+  if(P&&IND_SRC[ind.type]){const parts=IND_SRC[ind.type]();
+    const body=Object.entries(parts).map(([k,v])=>{const t=srcPart(k,v);return /SCHEMA|_FAM|_DN/.test(k)?t:prettyJs(t)}).join("\n\n");
+    return{name:P.name,file:ind.type,code:head(P.name,"Shared app helpers it calls (dsOf, cfg, lastLE, getAgg ...) are part of Nocta itself.")+body}}
+  if(def&&def.custom)return{name:indLabel(ind),file:"custom",code:String(ind.params&&ind.params.code||"")};
+  if(def){const cs=def.calc.toString(),helpers=["sma","ema","rma","stdev","atrArr"].filter(h=>new RegExp("\\b"+h+"\\(").test(cs)),
+      HF={sma,ema,rma,stdev,atrArr};
+    const meta={name:def.name,desc:def.desc,params:def.params};["pane","levels"].forEach(k=>{if(def[k]!=null)meta[k]=def[k]});
+    const body=helpers.map(h=>prettyJs(HF[h].toString())).join("\n\n")+(helpers.length?"\n\n":"")+
+      "// settings: "+JSON.stringify(meta)+"\n// b = bars {t, o, h, l, c} arrays, p = settings. Returns one array per plotted line.\nconst calc="+prettyJs(cs)+";";
+    return{name:def.name,file:ind.type,code:head(def.name,"Your current settings: "+JSON.stringify(ind.params))+body}}
+  return{name:indLabel(ind),file:"indicator",code:"// No code found for this indicator."}}
+function copyText(t){const fb=()=>{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}ta.remove();return ok};
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(()=>true,()=>fb());return Promise.resolve(fb())}
+function showIndCode(p,k){const ind=cfg(p).ind[k];if(!ind)return;const S=indSource(ind),lines=S.code.split("\n").length;
+  modal('<h3>'+esc(S.name)+' · code <button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="codemeta muted">'+lines.toLocaleString()+(lines===1?" line":" lines")+' of JavaScript</div><pre class="codeview" id="codeView" tabindex="0" aria-label="Indicator code">'+esc(S.code)+'</pre><div class="inl"><button class="btn" id="codeBack">Settings</button><span class="grow"></span><button class="btn" id="codeDl">Download .js</button><button class="btn solid" id="codeCopy">Copy code</button></div>');
+  $("dialog").classList.add("codedlg");
+  $("codeCopy").onclick=()=>copyText(S.code).then(ok=>{toast(ok?"Code copied":"Copy blocked by the browser. Select the code and press Ctrl+C.");if(!ok){const r=document.createRange();r.selectNodeContents($("codeView"));const sl=getSelection();sl.removeAllRanges();sl.addRange(r)}});
+  $("codeDl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([S.code],{type:"text/javascript"}));a.download="nocta-"+String(S.file).replace(/[^a-z0-9_-]+/gi,"-")+".js";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+  $("codeBack").onclick=()=>{closeModal();openIndEditor(p,k)}}
 function ttGet(p,ind){const v=p.view,n=v.length,D=PINE[ind.type];if(!n||!D)return null;const lb=v[n-1],k=p.start+"|"+n+"|"+lb.time+"|"+lb.high+"|"+lb.low+"|"+lb.close+"|"+cfg(p).tf+"|"+cfg(p).ds+"|"+JSON.stringify(ind.params)+(ind.type==="ttm"?"|"+Math.floor((liveOn?Date.now()/1000:viewT())):"");
   if(ind._tk!==k){ind._tk=k;try{ind._to=D.run(p,Object.assign(D.defs(),ind.params))}catch(e){ind._to=null;console.error(e);if(!ind._err){ind._err=1;toast(D.name+": "+e.message)}}}return ind._to}
 function drawTTFM(p,g,pw,ph){if(selectMode)return;const L=cfg(p).ind.filter(i=>PINE[i.type]&&!i.hidden);if(!L.length)return;
@@ -4707,7 +4768,7 @@ function ttEditor(p,k){const ind=cfg(p).ind[k],D=PINE[ind.type],SC=D.schema(),UI
       if(il){const grp=[];while(i<f.length&&UI[f[i][0]]&&UI[f[i][0]][0]===il)grp.push(f[i++]);const tips=grp.map(g=>tip(g[0])).find(Boolean)||"";
         h+='<div class="tvrow tvinl">'+grp.map(g=>ctl(g,true)).join("")+tips+"</div>"}
       else{i++;h+=x[2]==="bool"?'<div class="tvrow">'+ctl(x,false)+tip(x[0])+"</div>":'<div class="tvrow"><label class="tvl" for="tt_'+x[0]+'">'+esc(x[1])+'</label><span class="tvc">'+ctl(x,false)+tip(x[0])+"</span></div>"}}return h};
-  modal('<h3>'+esc(D.name)+' <button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="tvtabs" role="tablist"><button class="on" role="tab" aria-selected="true">Inputs</button></div><div class="tt-body tvbody">'+SC.map(([g,f])=>'<div class="tvgrp">'+esc(g.toUpperCase())+"</div>"+rows(f)).join("")+'</div><div class="inl tvfoot"><button class="btn ghost" id="ttReset">Defaults</button><span class="grow"></span><button class="btn" id="ttCancel">Cancel</button><button class="btn solid" id="ttOk">Ok</button></div>');
+  modal('<h3>'+esc(D.name)+' <button class="btn icon sm" data-close aria-label="Close">✕</button></h3><div class="tvtabs" role="tablist"><button class="on" role="tab" aria-selected="true">Inputs</button></div><div class="tt-body tvbody">'+SC.map(([g,f])=>'<div class="tvgrp">'+esc(g.toUpperCase())+"</div>"+rows(f)).join("")+'</div><div class="inl tvfoot"><button class="btn ghost" id="ttReset">Defaults</button><button class="btn ghost" id="ttCode">View code</button><span class="grow"></span><button class="btn" id="ttCancel">Cancel</button><button class="btn solid" id="ttOk">Ok</button></div>');
   const dlg=$("dialog");dlg.classList.add("tvdlg");
   const read=()=>{dlg.querySelectorAll("[data-tt]").forEach(i=>{const key=i.dataset.tt;if(i.type==="checkbox")P[key]=i.checked;else if(i.dataset.ty==="int"||i.dataset.ty==="num"){if(i.value==="")return;const n=+i.value;if(isFinite(n))P[key]=i.dataset.ty==="int"?Math.round(n):n}else P[key]=i.value});
     dlg.querySelectorAll("[data-sess]").forEach(sp=>{const t=sp.querySelectorAll("input");P[sp.dataset.sess]=t[0].value.replace(":","")+"-"+t[1].value.replace(":","")});apply()};
@@ -4717,6 +4778,7 @@ function ttEditor(p,k){const ind=cfg(p).ind[k],D=PINE[ind.type],SC=D.schema(),UI
   $("ttReset").onclick=()=>{const d=D.defs();Object.keys(P).forEach(k=>delete P[k]);Object.assign(P,d);ind.params=JSON.parse(JSON.stringify(d));const keep=snap;closeModal();ttEditorKeep(p,k,keep)};
   $("ttCancel").onclick=()=>{revert();closeModal()};dlg.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",revert,true));
   $("ttOk").onclick=()=>{read();done=true;renderLegends();save();closeModal()};
+  $("ttCode").onclick=()=>{read();done=true;renderLegends();save();showIndCode(p,k)};
   ttEditorKeep._snap=null}
 function ttEditorKeep(p,k,snap){ttEditor(p,k);const c=$("ttCancel");if(c)c.onclick=()=>{const ind=cfg(p).ind[k];ind.params=JSON.parse(snap);ind._tk=null;p.dirty=true;closeModal()}}
 
