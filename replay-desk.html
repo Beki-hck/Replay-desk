@@ -153,7 +153,7 @@ header.top{display:flex;align-items:center;gap:8px;padding:7px 10px;background:v
 .favbar .grip{width:14px;height:30px;display:grid;place-items:center;color:var(--faint);cursor:grab;touch-action:none}
 .favbar .tb{width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--muted);display:grid;place-items:center}
 .favbar .tb:hover{background:var(--hover);color:var(--fg)}
-.favbar .tb[aria-pressed="true"]{background:var(--hover);color:var(--accent)}
+.favbar .tb[aria-pressed="true"]{background:var(--hover);color:var(--accent)}.favbar.reorder .tb{cursor:grabbing}.favbar .tb.dragging{background:var(--acTint);color:var(--accent);outline:1px dashed var(--accent)}
 
 /* dock */
 #dock{min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;position:relative}
@@ -2238,7 +2238,7 @@ function bindFlyout(){
 function favUI(){
   const fb=$("favbar"),show=G.favShow&&G.favs.length&&G.view==="chart"&&window.innerWidth>900;fb.hidden=!show;if(!show)return;
   const key=G.favs.join(",")+"|"+tool;if(fb.dataset.k!==key){fb.dataset.k=key;
-    fb.innerHTML='<span class="grip" title="Drag to move" aria-hidden="true"><svg width="8" height="16" viewBox="0 0 8 16" fill="currentColor"><circle cx="2" cy="3" r="1.2"/><circle cx="6" cy="3" r="1.2"/><circle cx="2" cy="8" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="2" cy="13" r="1.2"/><circle cx="6" cy="13" r="1.2"/></svg></span>'+G.favs.filter(id=>TOOLDEF[id]).map(id=>'<button class="tb" data-t="'+id+'" aria-pressed="'+(tool===id)+'" aria-label="'+TOOLDEF[id].n+'" title="'+TOOLDEF[id].n+'">'+ico(id,18)+"</button>").join("")}
+    fb.title="Drag a tool sideways to change the order";fb.innerHTML='<span class="grip" title="Drag to move" aria-hidden="true"><svg width="8" height="16" viewBox="0 0 8 16" fill="currentColor"><circle cx="2" cy="3" r="1.2"/><circle cx="6" cy="3" r="1.2"/><circle cx="2" cy="8" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="2" cy="13" r="1.2"/><circle cx="6" cy="13" r="1.2"/></svg></span>'+G.favs.filter(id=>TOOLDEF[id]).map(id=>'<button class="tb" data-t="'+id+'" aria-pressed="'+(tool===id)+'" aria-label="'+TOOLDEF[id].n+'" title="'+TOOLDEF[id].n+'">'+ico(id,18)+"</button>").join("")}
   placeFav();
 }
 function placeFav(){const fb=$("favbar");if(fb.hidden)return;const pr=$("panes").getBoundingClientRect(),pos=G.favPos||{x:pr.right-fb.offsetWidth-80,y:pr.bottom-fb.offsetHeight-40};fb.style.left=clamp(pos.x,4,window.innerWidth-fb.offsetWidth-4)+"px";fb.style.top=clamp(pos.y,4,window.innerHeight-fb.offsetHeight-4)+"px";
@@ -3616,7 +3616,16 @@ function bindControls(){
   $("minBtn").onclick=()=>{G.ticketMin=!G.ticketMin;$("ticketWin").classList.toggle("min",G.ticketMin);$("minBtn").setAttribute("aria-label",G.ticketMin?"Expand order panel":"Minimize order panel");placeTicketWin();save()};
   $("miniBuy").onclick=()=>onSide(1);$("miniSell").onclick=()=>onSide(-1);
   let st0=null;dragBy($("ticketWinHead"),(dx,dy,e,start)=>{const w=$("ticketWin");if(start){st0={x:w.offsetLeft,y:w.offsetTop};return}G.ticketPos={x:st0.x+dx,y:st0.y+dy};placeTicketWin()},save);
-  let fv0=null;$("favbar").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)setTool(b.dataset.t===tool?"cursor":b.dataset.t)});
+  let fv0=null,fr=null,frSkip=false;$("favbar").addEventListener("click",e=>{if(frSkip){frSkip=false;return}const b=e.target.closest("[data-t]");if(b)setTool(b.dataset.t===tool?"cursor":b.dataset.t)});
+  // drag a tool along the favorites bar to put it where you want it
+  $("favbar").addEventListener("pointerdown",e=>{const b=e.target.closest(".tb[data-t]");if(!b||e.button!==0)return;fr={b,id:b.dataset.t,sx:e.clientX,sy:e.clientY,on:false,pid:e.pointerId}});
+  $("favbar").addEventListener("pointermove",e=>{if(!fr)return;const fb=$("favbar");
+    if(!fr.on){if(Math.hypot(e.clientX-fr.sx,e.clientY-fr.sy)<6)return;fr.on=true;fb.classList.add("reorder");fr.b.classList.add("dragging");try{fr.b.setPointerCapture(fr.pid)}catch(_){}}
+    const bs=[...fb.querySelectorAll(".tb[data-t]")].filter(x=>x!==fr.b);let before=null;for(const x of bs){const r=x.getBoundingClientRect();if(e.clientX<r.left+r.width/2){before=x;break}}
+    if(before)fb.insertBefore(fr.b,before);else fb.appendChild(fr.b)});
+  const frEnd=()=>{if(!fr)return;const fb=$("favbar");if(fr.on){const order=[...fb.querySelectorAll(".tb[data-t]")].map(x=>x.dataset.t);const rest=G.favs.filter(x=>!order.includes(x));G.favs=order.concat(rest);
+      fb.classList.remove("reorder");fr.b.classList.remove("dragging");fb.dataset.k="";frSkip=true;setTimeout(()=>frSkip=false,0);save();favUI()}fr=null};
+  $("favbar").addEventListener("pointerup",frEnd);$("favbar").addEventListener("pointercancel",frEnd);
   $("favbar").addEventListener("pointerdown",e=>{const gr=e.target.closest(".grip");if(!gr)return;const fb=$("favbar");fv0={x:fb.offsetLeft,y:fb.offsetTop,sx:e.clientX,sy:e.clientY};try{gr.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
   $("favbar").addEventListener("pointermove",e=>{if(!fv0)return;G.favPos={x:fv0.x+e.clientX-fv0.sx,y:fv0.y+e.clientY-fv0.sy};placeFav()});
   $("favbar").addEventListener("pointerup",()=>{if(fv0){fv0=null;save()}});
