@@ -1524,10 +1524,10 @@ function drawShape(p,g,d,pw,ph,ds,hg){
     case"arrow":{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1),hl=12;g.setLineDash([]);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-hl*Math.cos(a-.45),y2-hl*Math.sin(a-.45));g.moveTo(x2,y2);g.lineTo(x2-hl*Math.cos(a+.45),y2-hl*Math.sin(a+.45));g.stroke();hs.push([x1,y1,"p1"],[x2,y2,"p2"]);break}
     case"ray":{const dx=x2-x1,dy=y2-y1,k=Math.abs(dx)<1e-6&&Math.abs(dy)<1e-6?0:4000/Math.hypot(dx,dy);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1+dx*k,y1+dy*k);g.stroke();hs.push([x1,y1,"p1"],[x2,y2,"p2"]);break}
     case"ext":{const dx=x2-x1,dy=y2-y1;if(Math.abs(dx)<1e-6){g.beginPath();g.moveTo(x1,0);g.lineTo(x1,ph);g.stroke()}else{const m=dy/dx;g.beginPath();g.moveTo(-10,y1+m*(-10-x1));g.lineTo(pw+10,y1+m*(pw+10-x1));g.stroke()}hs.push([x1,y1,"p1"],[x2,y2,"p2"]);break}
-    case"hray":g.beginPath();g.moveTo(x1,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);label(g,d.p1.p.toFixed(ds.dec),pw-4,y1,col,"#0a0d13",true);hs.push([x1,y1,"p1"]);break;
-    case"hline":g.beginPath();g.moveTo(0,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);label(g,d.p1.p.toFixed(ds.dec),pw-4,y1,col,"#0a0d13",true);hs.push([clamp(x1,8,pw-8),y1,"p1"]);break;
+    case"hray":g.beginPath();g.moveTo(x1,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);axTag(p,y1,d.color||col,d.p1.p.toFixed(ds.dec),d.color);hs.push([x1,y1,"p1"]);break;
+    case"hline":g.beginPath();g.moveTo(0,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);axTag(p,y1,d.color||col,d.p1.p.toFixed(ds.dec),d.color);hs.push([clamp(x1,8,pw-8),y1,"p1"]);break;
     case"vline":g.beginPath();g.moveTo(x1,0);g.lineTo(x1,ph);g.stroke();hs.push([x1,clamp(y1,8,ph-8),"p1"]);break;
-    case"cross":g.beginPath();g.moveTo(x1,0);g.lineTo(x1,ph);g.moveTo(0,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);label(g,d.p1.p.toFixed(ds.dec),pw-4,y1,col,"#0a0d13",true);hs.push([x1,y1,"p1"]);break;
+    case"cross":g.beginPath();g.moveTo(x1,0);g.lineTo(x1,ph);g.moveTo(0,y1);g.lineTo(pw,y1);g.stroke();g.setLineDash([]);axTag(p,y1,d.color||col,d.p1.p.toFixed(ds.dec),d.color);hs.push([x1,y1,"p1"]);break;
     case"channel":{const off=d.off||0,y1o=yOf(p,d.p1.p+off),y2o=yOf(p,d.p2.p+off);if(y1o==null)break;g.fillStyle=hexA(d.fill||col,d.fop??.1);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineTo(x2,y2o);g.lineTo(x1,y1o);g.closePath();g.fill();
       g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.moveTo(x1,y1o);g.lineTo(x2,y2o);g.stroke();g.setLineDash([4,4]);g.lineWidth=1;g.beginPath();g.moveTo(x1,(y1+y1o)/2);g.lineTo(x2,(y2+y2o)/2);g.stroke();
       hs.push([x1,y1,"p1"],[x2,y2,"p2"],[(x1+x2)/2,(y1o+y2o)/2,"off"]);d._o=[x1,y1o,x2,y2o];break}
@@ -2840,9 +2840,11 @@ function segLabel(g,x,y,parts,opt){const h=20,top=Math.round(y-h/2)+.5;let cx=x;
   g.strokeStyle=opt.border;g.lineWidth=1;g.setLineDash(opt.dotted?[3,2]:[]);g.strokeRect(x,top,cx-x,h);
   for(let i=1;i<rs.length;i++){g.beginPath();g.moveTo(rs[i].x+.5,top);g.lineTo(rs[i].x+.5,top+h);g.stroke()}
   g.setLineDash([]);return{rs,r:{x,y:top,w:cx-x,h}}}
+// price of a level drawing, shown on the price axis itself (TradingView style)
+function axTag(p,y,col,text,base){if(!p)return;const fg=lumOf(base||"#2962ff")>.6?"#111":"#fff";(p._tags=p._tags||[]).push({y,color:col,text,fg})}
 function tagAxis(p,y,color,price,ds,dotted){(p._tags=p._tags||[]).push({y,color,text:price.toFixed(ds.dec),dotted})}
 function drawAxisTags(p,g,pw,ph,W){const t=p._tags||[];if(!t.length)return;g.save();g.font="600 11px "+FN;g.textBaseline="middle";
-  t.forEach(a=>{if(a.y<-10||a.y>ph+10)return;const w=W-pw;g.fillStyle=a.dotted?css("--panel"):a.color;g.fillRect(pw,a.y-9,w,18);if(a.dotted){g.strokeStyle=a.color;g.setLineDash([3,2]);g.strokeRect(pw+.5,a.y-8.5,w-1,17);g.setLineDash([])}g.fillStyle=a.dotted?a.color:"#fff";g.fillText(a.text,pw+6,a.y+.5)});g.restore();p._tags=[]}
+  t.forEach(a=>{if(a.y<-10||a.y>ph+10)return;const w=W-pw;g.fillStyle=a.dotted?css("--panel"):a.color;g.fillRect(pw,a.y-9,w,18);if(a.dotted){g.strokeStyle=a.color;g.setLineDash([3,2]);g.strokeRect(pw+.5,a.y-8.5,w-1,17);g.setLineDash([])}g.fillStyle=a.dotted?a.color:(a.fg||"#fff");g.fillText(a.text,pw+6,a.y+.5)});g.restore();p._tags=[]}
 function brVal(o,f){return o._pend&&o._pend[f]!==undefined?o._pend[f]:o[f]}
 function hasPend(o){return!!o._pend&&Object.keys(o._pend).length>0}
 function drawOrder(p,g,o,pw,ph,ds,kind){
