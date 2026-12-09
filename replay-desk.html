@@ -4340,10 +4340,10 @@ const TT_SCHEMA=[
 function ttDefaults(){const o={};TT_SCHEMA.forEach(([,f])=>f.forEach(x=>o[x[0]]=typeof x[3]==="object"?Object.assign({},x[3]):x[3]));return o}
 const ttCol=(c,op)=>{if(!c)return"rgba(0,0,0,0)";const h=c.c||c,a=op!=null?op:(c.op??1),n=parseInt(h.slice(1,7),16);return"rgba("+(n>>16)+","+(n>>8&255)+","+(n&255)+","+a+")"};
 const ttNew=(c,transp)=>({c:c.c||c,op:1-transp/100});
-function ttSessFn(s){const m=String(s).match(/^(\d\d)(\d\d)-(\d\d)(\d\d)/);if(!m)return()=>false;const a=+m[1]*60+ +m[2],b=+m[3]*60+ +m[4];return a<b?x=>x>=a&&x<b:a>b?x=>x>=a||x<b:()=>true}
+function ttSessFn(s){const m=String(s).match(/^(\d\d)(\d\d)-(\d\d)(\d\d)/);if(!m)return()=>false;const a=+m[1]*60+ +m[2],b=+m[3]*60+ +m[4];const f=a<b?x=>x>=a&&x<b:a>b?x=>x>=a||x<b:()=>true;if(a!==b){f.a=a;f.b=b}return f}
 const TT_DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],TT_MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 // daily ATR (RMA of true range) of completed 18:00-NY trading days before dayKey
-const ttAtrCache=new Map();
+const ttAtrCache=new Map(),ttHLCache=new Map();
 function ttAtr(ds,len,tz,endT,dayKey){const k=ds.id+"|"+len+"|"+dayKey+"|"+ds.bars.length;if(ttAtrCache.has(k))return ttAtrCache.get(k);
   const bars=ds.bars,end=lastLE(ds.times,endT),st=Math.max(0,lastLE(ds.times,endT-(len*3+30)*86400));const days=[];let cur=null,key=null;
   for(let i=st;i<=end;i++){const b=bars[i],d=new Date((b.t+6*3600+tzOff(b.t,tz))*1000),kk=d.getUTCFullYear()*10000+d.getUTCMonth()*100+d.getUTCDate();
@@ -4372,10 +4372,10 @@ function ttRun(p,P){
   const pad=x=>x<10?"0"+x:String(x),clock=(hh,mm)=>{if(P.CLOCK!=="12-hour")return pad(hh)+":"+pad(mm);const h=hh%12===0?12:hh%12;return h+(mm===0?"":":"+pad(mm))+(hh<12?" AM":" PM")};
   const fdate=d=>TT_DN[d.getUTCDay()]+" "+pad(d.getUTCDate())+" "+TT_MN[d.getUTCMonth()];
   const fsess=(s,inS,i,b,ny,drawBox,drawLvl,arr,cap,lvCol,withDate)=>{
-    if(inS&&!s.active){s.active=true;s.hi=b.high;s.lo=b.low;s.hiBar=i;s.loBar=i;s.dt=fdate(ny);
-      if(drawBox&&inwin(i)){s.bx={x1:i,x2:i,top:b.high,bot:b.low,border:ttNew(s.col,60),bg:ttNew(s.col,+P.KZ_TR),txt:s.name,tcol:ttNew(s.col,30),al:"lt",del:false};out.boxes.push(s.bx);kzBoxes.push(s.bx);if(kzBoxes.length>(+P.KZ_KEEP)*4)del(kzBoxes.shift())}}
+    if(inS&&!s.active){s.active=true;s.hi=b.high;s.lo=b.low;s.hiBar=i;s.loBar=i;s.dt=fdate(ny);s.cut=i===0&&!b.whole;
+      if(drawBox&&inwin(i)&&!s.cut){s.bx={x1:i,x2:i,top:b.high,bot:b.low,border:ttNew(s.col,60),bg:ttNew(s.col,+P.KZ_TR),txt:s.name,tcol:ttNew(s.col,30),al:"lt",del:false};out.boxes.push(s.bx);kzBoxes.push(s.bx);if(kzBoxes.length>(+P.KZ_KEEP)*4)del(kzBoxes.shift())}}
     else if(inS){if(b.high>s.hi){s.hi=b.high;s.hiBar=i}if(b.low<s.lo){s.lo=b.low;s.loBar=i}if(s.bx){s.bx.top=s.hi;s.bx.bot=s.lo;s.bx.x2=i}}
-    else if(s.active){s.active=false;s.bx=null;if(drawLvl&&inwin(i)){const sfx=withDate?" "+s.dt:"";push(arr,newLevel(s.hiBar,i,s.hi,true,lvCol,"Solid",s.name+" H"+sfx),cap);push(arr,newLevel(s.loBar,i,s.lo,false,lvCol,"Solid",s.name+" L"+sfx),cap)}}};
+    else if(s.active){s.active=false;s.bx=null;if(drawLvl&&inwin(i)&&!s.cut){const sfx=withDate?" "+s.dt:"";push(arr,newLevel(s.hiBar,i,s.hi,true,lvCol,"Solid",s.name+" H"+sfx),cap);push(arr,newLevel(s.loBar,i,s.lo,false,lvCol,"Solid",s.name+" L"+sfx),cap)}}};
   let prevKey=null,prevDow=null,prevTd=null,rthLH=null,rthLL=null,rthLHB=null,rthLLB=null;
   let flHi=null,flLo=null,flRange=null,flAct=false,flLive=false,flLines=[],flLbls=[];
   let dHi=null,dLo=null,dHiB=0,dLoB=0,dName="",wHi=null,wLo=null,wHiB=0,wLoB=0,dBar=0,dayKey=0;
@@ -4389,33 +4389,54 @@ function ttRun(p,P){
   // NDOG / NWOG anchors read from the base (1-minute) bars, so every chart timeframe uses the same prices:
   // close = last bar that starts before 17:00 New York, open = first bar at or after 18:00 New York (the new trading day).
   const BT=ds.times,BB=ds.bars;
-  const gapAnchors=(key,t)=>{if(!BT||!BB||!BB.length)return null;const y=Math.floor(key/10000),mo=Math.floor(key/100)%100,d=key%100;
-    const loc=Date.UTC(y,mo,d)/1000-6*3600;let B=loc-tzOff(loc,TZ);B=loc-tzOff(B,TZ);
-    const k=lastLE(BT,B-1)+1,j=lastLE(BT,B-3600-1);if(j<0||k<=j||k>=BB.length||BT[k]>t+CH-1||B-BT[j]>4*86400)return null;
+  const dayStart=key=>{const y=Math.floor(key/10000),mo=Math.floor(key/100)%100,d=key%100;const loc=Date.UTC(y,mo,d)/1000-6*3600;let B=loc-tzOff(loc,TZ);return loc-tzOff(B,TZ)};
+  // base bar j is an intraday candle (live data keeps only hourly/daily candles for older history)
+  const intra=j=>j>=0&&j<BT.length&&((j>0&&BT[j]-BT[j-1]<=3600)||(j+1<BT.length&&BT[j+1]-BT[j]<=3600));
+  const IDX=p.idx!=null&&p.idx>=0?p.idx:(BT?BT.length-1:-1),AG=p.A,vi=j=>{const x=AG&&AG.bucketOf?AG.bucketOf[j]-p.start:0;return x<0?0:x>last?last:x};
+  // FINE: the chart candle is bigger than the data candle, so exact times and prices are read from the data candles
+  const FINE=!!(AG&&AG.bucketOf&&BT&&BB&&BB.length&&INTRA&&CH>(ds.baseSec||60));
+  const gapAnchors=(key,t)=>{if(!BT||!BB||!BB.length)return null;const B=dayStart(key);
+    const k=lastLE(BT,B-1)+1,j=lastLE(BT,B-3600-1);if(j<0||k<=j||k>=BB.length||k>IDX||BT[k]>t+CH-1||B-BT[j]>4*86400||!intra(j))return null;
     return{c:BB[j].c,o:BB[k].o}};
+  // exact high / low of the data candles in [t0,t1) (complete days and weeks are cached)
+  const baseHL=(t0,t1)=>{if(!BT||!BB.length)return null;const a=lastLE(BT,t0-1)+1,e=Math.min(lastLE(BT,t1-1),IDX);if(a>e||!intra(e))return null;
+    const ck=ds.id+"|"+t0+"|"+t1+"|"+a+"|"+e;let r=ttHLCache.get(ck);
+    if(!r){let h=-Infinity,l=Infinity,hj=a,lj=a;for(let j=a;j<=e;j++){const x=BB[j];if(x.h>h){h=x.h;hj=j}if(x.l<l){l=x.l;lj=j}}r={h,l,hj,lj};if(ttHLCache.size>4000)ttHLCache.clear();ttHLCache.set(ck,r)}
+    return r};
+  // the part of chart candle i that falls inside a session (by the data candles), or null
+  const part=(f,i,b,nm,t)=>{if(!FINE){return f(nm)?{high:b.high,low:b.low,whole:false}:null}
+    const span=CH/60,cr=x=>{if(x==null)return false;const d=(x-nm+1440)%1440;return d>0&&d<span};
+    if(!cr(f.a)&&!cr(f.b))return f(nm)?{high:b.high,low:b.low,whole:false}:null;
+    const a=lastLE(BT,t-1)+1,e=Math.min(lastLE(BT,t+CH-1),IDX);let h=-Infinity,l=Infinity,first=null;
+    for(let j=a;j<=e;j++){const m=(nm+Math.round((BT[j]-t)/60))%1440;if(f(m)){const x=BB[j];if(x.h>h)h=x.h;if(x.l<l)l=x.l;if(first==null)first=j}}
+    return first==null?null:{high:h,low:l,first,whole:BT[first]===t+((f.a-nm+1440)%1440)*60}};
   const extG=(arr,i)=>arr.forEach(g=>{if(g.bx)g.bx.x2=i;if(g.top){g.top.x2=i;g.bot.x2=i}if(g.ce)g.ce.x2=i;if(g.lb)g.lb.x=i;if(g.lb2)g.lb2.x=i});
   let offH=null,off=0;
   for(let i=0;i<n;i++){const b=v[i],t=b.time;const hr=Math.floor(t/3600);if(hr!==offH){offH=hr;off=tzOff(t,TZ)}
-    const ny=new Date((t+off)*1000),nm=ny.getUTCHours()*60+ny.getUTCMinutes(),td=new Date((t+off+6*3600)*1000),TD=t+6*3600;
-    const key=td.getUTCFullYear()*10000+td.getUTCMonth()*100+td.getUTCDate(),NEWDAY=i===0||key!==prevKey;prevKey=key;const DOW=td.getUTCDay()+1;let NEWWEEK=false;
+    // a big candle that holds the 18:00 open belongs to the new trading day (judged by its last data candle)
+    const tk=FINE?BT[Math.max(0,Math.min(lastLE(BT,t+CH-1),IDX))]:t,tkk=tk>=t?tk:t;
+    const ny=new Date((t+off)*1000),nm=ny.getUTCHours()*60+ny.getUTCMinutes(),td=new Date((tkk+(tkk===t?off:tzOff(tkk,TZ))+6*3600)*1000),TD=tkk+6*3600;
+    const key=td.getUTCFullYear()*10000+td.getUTCMonth()*100+td.getUTCDate(),NEWDAY=i===0||key!==prevKey,oldKey=prevKey;prevKey=key;
+    const Bcur=NEWDAY&&i>0&&INTRA&&BT?dayStart(key):null,ga=Bcur!=null?gapAnchors(key,t):null;const DOW=td.getUTCDay()+1;let NEWWEEK=false;
     if(NEWDAY){NEWWEEK=prevDow==null||DOW<=prevDow||TD-prevTd>6*86400;prevDow=DOW;prevTd=TD}
     // sessions
-    const ins=k=>SESS_TF&&P["KZ"+(k+1)+"_ON"]&&kzF[k](nm);
-    for(let k=0;k<4;k++)fsess(kz[k],ins(k),i,b,ny,P.KZ_BOX,P.KZ_LVL,kzL,(+P.KZ_KEEP)*8,P["KZ"+(k+1)+"_C"],false);
-    const inRTH=SESS_TF&&P.RTH_ON&&rthF(nm);fsess(rth,inRTH,i,b,ny,false,P.RTH_LVL,rthL,(+P.RTH_KEEP)*2,P.RTH_C,true);
+    for(let k=0;k<4;k++){const pt=SESS_TF&&P["KZ"+(k+1)+"_ON"]?part(kzF[k],i,b,nm,t):null;fsess(kz[k],!!pt,i,pt||b,ny,P.KZ_BOX,P.KZ_LVL,kzL,(+P.KZ_KEEP)*8,P["KZ"+(k+1)+"_C"],false)}
+    const rthP=SESS_TF&&P.RTH_ON?part(rthF,i,b,nm,t):null,inRTH=!!rthP;fsess(rth,inRTH,i,rthP||b,ny,false,P.RTH_LVL,rthL,(+P.RTH_KEEP)*2,P.RTH_C,true);
     if(inRTH)out.bg.push([i,P.RTH_SH]);
     if(rth.active&&P.RTH_LVL&&inwin(i)){if(!rthLH){rthLH=mkLine(rth.hiBar,rth.hi,i,rth.hi,P.RTH_C,0);rthLL=mkLine(rth.loBar,rth.lo,i,rth.lo,P.RTH_C,0);rthLHB=mkLabel(i,rth.hi,"RTH H",P.RTH_C);rthLLB=mkLabel(i,rth.lo,"RTH L",P.RTH_C)}
       Object.assign(rthLH,{x1:fx1(rth.hiBar,i),y1:rth.hi,x2:i,y2:rth.hi});Object.assign(rthLL,{x1:fx1(rth.loBar,i),y1:rth.lo,x2:i,y2:rth.lo});if(rthLHB)Object.assign(rthLHB,{x:i,y:rth.hi});if(rthLLB)Object.assign(rthLLB,{x:i,y:rth.lo})}
     else if(rthLH){[rthLH,rthLL,rthLHB,rthLLB].forEach(del);rthLH=rthLL=rthLHB=rthLLB=null}
     // flout / cbdr
-    const inFl=P.FL_ON&&SESS_TF&&flF(nm);if(NEWDAY&&flLive)flLive=false;
-    if(inFl&&!flAct){flAct=true;flHi=b.high;flLo=b.low}else if(inFl){flHi=Math.max(flHi,b.high);flLo=Math.min(flLo,b.low)}
+    const flP=P.FL_ON&&SESS_TF?part(flF,i,b,nm,t):null,inFl=!!flP;if(NEWDAY&&flLive)flLive=false;
+    if(inFl&&!flAct){flAct=true;flHi=flP.high;flLo=flP.low}else if(inFl){flHi=Math.max(flHi,flP.high);flLo=Math.min(flLo,flP.low)}
     else if(flAct){flAct=false;flRange=flHi-flLo;
       if(inwin(i)&&flRange>0&&(!(+P.FL_MAX)||flRange<=+P.FL_MAX)){flLines.forEach(del);flLbls.forEach(del);flLines=[];flLbls=[];
         const fl=(pr,txt,st)=>{flLines.push(mkLine(i,pr,i,pr,P.FL_C,st));const lb=mkLabel(i,pr,txt,P.FL_C);if(lb)flLbls.push(lb)};
         fl(flHi,FL_TAG+" H",0);fl(flLo,FL_TAG+" L",0);const step=P.FL_HALF?.5:1;for(let k=1;k<=Math.floor(+P.FL_SD/step);k++){const kk=k*step;fl(flHi+kk*flRange,FL_TAG+" +"+kk,2);fl(flLo-kk*flRange,FL_TAG+" -"+kk,2)}flLive=true}}
     if(flLive){flLines.forEach(l=>l.x2=i);flLbls.forEach(l=>l.x=i)}
     // previous week / day
+    if(NEWWEEK&&Bcur!=null&&wHi!=null){const r=baseHL(Bcur-7*86400-7200,Bcur);if(r){wHi=r.h;wLo=r.l;wHiB=vi(r.hj);wLoB=vi(r.lj)}}
+    if(NEWDAY&&Bcur!=null&&dHi!=null&&oldKey!=null){const r=baseHL(dayStart(oldKey),Bcur);if(r){dHi=r.h;dLo=r.l;dHiB=vi(r.hj);dLoB=vi(r.lj)}}
     if(NEWWEEK){if(wHi!=null&&P.PW_ON&&inwinW(i)&&(INTRA||DAILY)){push(pwL,newLevel(wHiB,i,wHi,true,P.PW_C,P.LV_STY,"PWH"),(+P.PW_N)*2);push(pwL,newLevel(wLoB,i,wLo,false,P.PW_C,P.LV_STY,"PWL"),(+P.PW_N)*2)}wHi=b.high;wLo=b.low;wHiB=i;wLoB=i}
     else{if(b.high>wHi){wHi=b.high;wHiB=i}if(b.low<wLo){wLo=b.low;wLoB=i}}
     if(NEWDAY){if(dHi!=null&&P.PD_ON&&inwin(i)&&INTRA){push(pdL,newLevel(dHiB,i,dHi,true,P.PD_C,P.LV_STY,"PDH "+dName),(+P.PD_N)*2);push(pdL,newLevel(dLoB,i,dLo,false,P.PD_C,P.LV_STY,"PDL "+dName),(+P.PD_N)*2)}
@@ -4423,15 +4444,18 @@ function ttRun(p,P){
     else{if(b.high>dHi){dHi=b.high;dHiB=i}if(b.low<dLo){dLo=b.low;dLoB=i}}
     // opening prices
     if(NEWDAY)opens.forEach(lv=>lv.done=true);
-    const openLv=txt=>{const lv=newLevel(i,i,b.open,true,P.OP_C,"Dotted",txt);if(P.OP_VL)lv.vl=mkLine(i,b.low,i,b.high,ttNew(P.OP_C,70),2,1,1);push(opens,lv,(+P.OP_KEEP)*4)};
-    const at=(hh,mm)=>nm===hh*60+mm&&ny.getUTCSeconds()===0;
-    if(INTRA&&inwin(i)){if(P.OP18&&NEWDAY)openLv(clock(18,0));if(P.OP00&&at(0,0))openLv(clock(0,0));if(P.OP0830&&at(8,30))openLv(clock(8,30));if(P.OP0930&&at(9,30))openLv(clock(9,30))}
+    const openLv=(txt,pr)=>{if(pr==null)return;const lv=newLevel(i,i,pr,true,P.OP_C,"Dotted",txt);if(P.OP_VL)lv.vl=mkLine(i,b.low,i,b.high,ttNew(P.OP_C,70),2,1,1);push(opens,lv,(+P.OP_KEEP)*4)};
+    const at=(hh,mm)=>{if(!FINE)return nm===hh*60+mm&&ny.getUTCSeconds()===0?b.open:null;const d=(hh*60+mm-nm+1440)%1440;if(d*60>=CH)return null;const T=t+d*60,k=lastLE(BT,T);return k>=0&&k<=IDX&&BT[k]===T?BB[k].o:null};
+    if(INTRA&&inwin(i)){if(P.OP18&&NEWDAY)openLv(clock(18,0),ga?ga.o:b.open);if(P.OP00)openLv(clock(0,0),at(0,0));if(P.OP0830)openLv(clock(8,30),at(8,30));if(P.OP0930)openLv(clock(9,30),at(9,30))}
     for(const lv of opens)if(!lv.done){lv.ln.x2=i;if(lv.lb)lv.lb.x=i}
     // gaps
     if(INTRA&&ny.getUTCHours()<17)c17=b.close;
-    const inRthRaw=rthF(nm),rthStart=inRthRaw&&!prevInRth;prevInRth=inRthRaw;
-    if(INTRA){if(rthStart&&P.RG_ON)fgap(rG,+P.RG_N,rthCloseBar,rthClose,b.open,P.RG_C,"RTH gap",P.RG_STY,i,ny);
-      if(NEWDAY&&i>0){const ga=gapAnchors(key,t);const gc=ga?ga.c:c17,go=ga?ga.o:b.open;if(NEWWEEK&&P.WG_ON)fgap(wG,+P.WG_N,i,gc,go,P.WG_C,"NWOG",P.DW_STY,i,ny);else if(!NEWWEEK&&P.DG_ON)fgap(dG,+P.DG_N,i,gc,go,P.DG_C,"NDOG",P.DW_STY,i,ny)}
+    const rthRawP=INTRA?(rthP||part(rthF,i,b,nm,t)):null,inRthRaw=FINE?!!rthRawP:rthF(nm),rthStart=inRthRaw&&!prevInRth;prevInRth=inRthRaw;
+    if(INTRA){if(rthStart&&P.RG_ON&&inwinW(i)){let gc=rthClose,gb=rthCloseBar,go=b.open;
+        if(BT&&rthF.a!=null){const oT=FINE&&rthRawP&&rthRawP.first!=null?BT[rthRawP.first]:t,ko=lastLE(BT,oT-1)+1,E=oT-((rthF.a-rthF.b+1440)%1440)*60,jc=lastLE(BT,E-1);
+          if(ko<=IDX&&ko<BB.length&&BT[ko]===oT&&jc>=0&&oT-BT[jc]<5*86400&&intra(jc)){go=BB[ko].o;gc=BB[jc].c;gb=vi(jc)}}
+        fgap(rG,+P.RG_N,gb,gc,go,P.RG_C,"RTH gap",P.RG_STY,i,ny)}
+      if(NEWDAY&&i>0){const gc=ga?ga.c:c17,go=ga?ga.o:b.open;if(NEWWEEK&&P.WG_ON)fgap(wG,+P.WG_N,i,gc,go,P.WG_C,"NWOG",P.DW_STY,i,ny);else if(!NEWWEEK&&P.DG_ON)fgap(dG,+P.DG_N,i,gc,go,P.DG_C,"NDOG",P.DW_STY,i,ny)}
       if(inRthRaw){rthClose=b.close;rthCloseBar=i}}
     extG(rG,i);extG(dG,i);extG(wG,i);
     // level upkeep
