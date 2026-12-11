@@ -31,8 +31,10 @@ for(const t of Object.keys(mk)){
  if(await menu(t,'copy')){await pg.mouse.move(X(.7),Y(.7));await pg.keyboard.press('Control+V');await pg.waitForTimeout(200);ok(await L()===c0+1,t+': copy then Ctrl+V pastes')}
  await E(`G.drawings[dsOf(panes[0]).id].splice(1)`);await E(`markDirty()`);
  // lock: drag must not move
- if(await menu(t,'lock')){const d0=JSON.stringify((await lastD()).p1);ok((await lastD()).locked===true,t+': lock sets locked');const [fx,fy]=hit[t];
-   await pg.mouse.move(X(fx),Y(fy));await pg.mouse.down();await pg.mouse.move(X(fx)+60,Y(fy)+40,{steps:6});await pg.mouse.up();await pg.waitForTimeout(150);ok(JSON.stringify((await lastD()).p1)===d0,t+': locked drawing does not move')}
+ if(await menu(t,'lock')){const d0=JSON.stringify((await lastD()).p1);ok((await lastD()).locked===true,t+': lock sets locked');const [fx,fy]=hit[t];const vr=await E(`JSON.stringify(panes[0].chart.timeScale().getVisibleLogicalRange())`);
+   await pg.mouse.move(X(fx),Y(fy));await pg.mouse.down();await pg.mouse.move(X(fx)+60,Y(fy)+40,{steps:6});await pg.mouse.up();await pg.waitForTimeout(150);ok(JSON.stringify((await lastD()).p1)===d0,t+': locked drawing does not move');
+   // TradingView: the drag panned the chart instead; put the view back for the next checks
+   ok(await E(`JSON.stringify(panes[0].chart.timeScale().getVisibleLogicalRange())`)!==vr,t+': drag on locked drawing pans the chart');await E(`panes[0].chart.timeScale().setVisibleLogicalRange(${vr})`);await pg.waitForTimeout(100)}
  if(await menu(t,'lock'))ok(!(await lastD()).locked,t+': unlock');
  // alert (only for alertable)
  if(['hline','trend','rect'].includes(t)){const a0=await E(`alerts().length`);if(await menu(t,'alert')){ok(!!await pg.$('#alGo'),t+': alert window');await pg.click('#alGo');await pg.waitForTimeout(200);ok(await E(`alerts().length`)===a0+1,t+': alert created')}}
