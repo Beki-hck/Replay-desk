@@ -1620,6 +1620,8 @@ function attachPointer(p){
     if(selected&&selected.ds===ds.id&&list.includes(selected)&&!locked(selected)){const hh=geoHs(p,selected).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<9);if(hh)return grab(selected,hh[2]);const k=lsEdge(p,selected,q);if(k)return grab(selected,k)}
     for(let k=list.length-1;k>=0;k--){const d=list[k];if(!locked(d)){const ek=lsEdge(p,d,q);if(ek)return grab(d,ek)}
       if(hitShape(p,d,q.x,q.y)){if(!locked(d)&&!isMulti(d)){const hh=geoHs(p,d).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<7);if(hh)return grab(d,hh[2])}
+        // TradingView: a locked drawing never holds the mouse. The press selects it and then falls through to the chart, so dragging pans and the wheel zooms as usual
+        if(locked(d)){select(d,ds.id);if(multi.length)setMulti([]);return}
         select(d,ds.id);if(!locked(d)){const snap=o=>{const c=JSON.parse(JSON.stringify({p1:o.p1,p2:o.p2,sl:o.sl,tp:o.tp}));c.l1=tToLg(p,o.p1.t);c.l2=o.p2?tToLg(p,o.p2.t):null;return c};
           act={mode:"move",d,sx:q.x,sy:q.y,lg0:xToLg(p,q.x),p0:pOf(p,q.y),free:["measure","prange","brush","path"].includes(d.type),orig:snap(d),others:isMulti(d)?multi.filter(x=>x!==d&&!locked(x)).map(x=>({d:x,o:snap(x)})):[]};if(!isMulti(d)&&multi.length)setMulti([]);lock(true);capture(e)}stop(e);return}}
     if(selected)select(null);if(multi.length)setMulti([]);
@@ -1635,7 +1637,7 @@ function attachPointer(p){
         else if(hh){cur=handleCursor(selected,hh[2]);hd=selected}
         else if(sk){cur=handleCursor(selected,sk);hd=selected}
         else{for(let k=list.length-1;k>=0;k--){const d=list[k],ek=locked(d)?null:lsEdge(p,d,q);if(ek){hd=d;cur=handleCursor(d,ek);break}
-          if(hitShape(p,d,q.x,q.y)){hd=d;const h2=locked(d)||isMulti(d)?null:geoHs(p,d).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<7);cur=locked(d)?"pointer":h2?handleCursor(d,h2[2]):"move";break}}}}
+          if(hitShape(p,d,q.x,q.y)){hd=d;const h2=locked(d)||isMulti(d)?null:geoHs(p,d).find(h=>Math.hypot(q.x-h[0],q.y-h[1])<7);cur=locked(d)?"":h2?handleCursor(d,h2[2]):"move";break}}}}
       if(!cur&&inPane(q)&&alertNear(p,dsOf(p),q.y))cur="ns-resize";
       el.style.cursor=cur;
       const hvid=hd?hd.id:null;if(p.hoverId!==hvid){p.hoverId=hvid;p.dirty=true}
