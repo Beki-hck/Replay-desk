@@ -691,7 +691,7 @@ body.m .dialog .btn:not(.icon):not([data-ihide]),body.m .dialog select,body.m .d
 body.m .legend{top:4px;left:6px;gap:3px}
 body.m .legend .lrow:first-child{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;font-size:11.5px;max-width:100%}
 body.m .legend .ohlc{overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11px}
-body.m .legend .otb{zoom:.8}
+body.m .legend .otb{zoom:.8}.mh{display:none}body.m .mh{display:inline}body.m .otbq small,body.m .kh,body.m .fitem kbd,body.m .card.help{display:none}body.m .legend .ohlc .chg{margin-left:5px}body.m .legend .ltitle{display:none}.mlegt{display:none}body.m .legend .mlegt{all:unset;display:inline-flex;align-items:center;gap:3px;flex-shrink:0;margin-left:6px;height:22px;padding:0 7px;border-radius:11px;background:var(--hover);color:var(--muted);pointer-events:auto;cursor:pointer;position:relative}body.m .legend .mlegt::after{content:"";position:absolute;inset:-11px -8px}body.m .legend .mlegt b{font:700 11px var(--font-num);color:var(--fg)}body.m .legend.mmin .otb,body.m .legend.mmin .inds{display:none}@media(max-width:340px){body.m .legend .ohlc{font-size:9.6px}body.m .legend .mlegt{margin-left:4px;padding:0 5px}}
 body.m .legend .inds{flex-direction:row;flex-wrap:wrap;gap:3px}
 body.m .ichip{font-size:11.5px;min-height:24px}
 body.m .hchart .qtf{display:none!important}
@@ -1209,14 +1209,17 @@ function refreshAll(){panes.forEach(p=>{setMarkers(p);p.dirty=true});ui()}
 
 // ---------- legends ----------
 function tfOptions(cur,ds){const list=TF_LIST.filter(x=>parseTf(x).sec>=ds.baseSec);if(!list.includes(cur))list.push(cur);return list.map(x=>'<option value="'+x+'"'+(x===cur?" selected":"")+">"+x+"</option>").join("")+'<option value="__custom">Custom…</option>'}
+function mLegBtn(c){const n=c.ind.length+(G.cstyle&&G.cstyle.otb===false||document.body.classList.contains("live")?0:1);if(!n)return"";const min=!!G.mLegMin;
+  return'<button class="mlegt" data-mleg aria-expanded="'+!min+'" aria-label="'+(min?"Show":"Hide")+' indicators and buttons" title="'+(min?"Show":"Hide")+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(min?"M6 9l6 6 6-6":"M6 15l6-6 6 6")+'"/></svg>'+(min&&c.ind.length?"<b>"+c.ind.length+"</b>":"")+"</button>"}
 function renderLegends(){
   panes.forEach(p=>{
     const c=cfg(p),lg=p.el.querySelector(".legend"),ds=dsOf(p);
     const syms=Object.values(DS).map(d=>'<option value="'+esc(d.id)+'"'+(d.id===c.ds?" selected":"")+">"+esc(d.symbol)+(d.source==="csv"&&Object.values(DS).some(x=>x!==d&&x.symbol===d.symbol)?" (imported)":"")+"</option>").join("");
-    lg.innerHTML='<div class="lrow">'+legendTitle(c)+(c.sess==="RTH"?'<span class="sessTag" title="Regular trading hours only">RTH</span>':"")+'<span class="ohlc"></span></div>'+otbHTML()+
+    lg.innerHTML='<div class="lrow">'+legendTitle(c)+(c.sess==="RTH"?'<span class="sessTag" title="Regular trading hours only">RTH</span>':"")+'<span class="ohlc"></span>'+mLegBtn(c)+'</div>'+otbHTML()+
       '<div class="lrow inds">'+c.ind.map((ind,k)=>'<span class="ichip'+(ind.hidden?" off":"")+'"><i style="background:'+ind.color+'"></i><span class="iname">'+esc(indLabel(ind))+'</span><span class="ival" data-k="'+k+'"></span><button data-vis="'+k+'" aria-pressed="'+!ind.hidden+'" aria-label="'+(ind.hidden?"Show ":"Hide ")+esc(indLabel(ind))+'" title="'+(ind.hidden?"Show":"Hide")+'">'+(ind.hidden?EYE_OFF:EYE)+'</button><button data-edit="'+k+'" aria-label="Settings for '+esc(indLabel(ind))+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><button data-code="'+k+'" aria-label="View code of '+esc(indLabel(ind))+'" title="View / copy code"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></button><button data-del="'+k+'" aria-label="Remove '+esc(indLabel(ind))+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>').join("")+'</div>';
     lg.querySelector(".ltitle").onclick=e=>openSymSearch(p,e.currentTarget);applyScale(p);
-    lg.onclick=e=>{const cd=e.target.closest("[data-code]");if(cd){showIndCode(p,+cd.dataset.code);return}const ed=e.target.closest("[data-edit]"),de=e.target.closest("[data-del]"),vi=e.target.closest("[data-vis]");
+    lg.classList.toggle("mmin",!!G.mLegMin);
+    lg.onclick=e=>{if(e.target.closest("[data-mleg]")){G.mLegMin=!G.mLegMin;renderLegends();save();return}const cd=e.target.closest("[data-code]");if(cd){showIndCode(p,+cd.dataset.code);return}const ed=e.target.closest("[data-edit]"),de=e.target.closest("[data-del]"),vi=e.target.closest("[data-vis]");
       if(vi){const ind=c.ind[+vi.dataset.vis];ind.hidden=!ind.hidden;rebuildIndicators(p);fullRender(p,true);renderLegends();save();return}
       if(de){c.ind.splice(+de.dataset.del,1);rebuildIndicators(p);fullRender(p);renderLegends();save()}else if(ed)openIndEditor(p,+ed.dataset.edit)};
     bindOTB(p);p.ohlc=lg.querySelector(".ohlc");showOHLC(p,p.view[p.view.length-1]);
@@ -1235,6 +1238,7 @@ function indLabel(ind){const def=IND[ind.type];if(PINE[ind.type])return PINE[ind
 function showOHLC(p,bar){if(!p.ohlc)return;if(!bar||!p.view.length){p.ohlc.innerHTML="";indVals(p,-1);return}
   const i=lastLE(p.view,bar.time,"time");if(i>=0)bar=p.view[i];
   const d=dsOf(p).dec,up=bar.close>=bar.open,cl=up?"up":"down",prev=i>0?p.view[i-1].close:bar.open,ch=bar.close-prev,pc=prev?ch/prev*100:0,sg=ch>=0?"+":"−";
+  if(document.body.classList.contains("m")){p.ohlc.innerHTML='<span class="ov"><span class="'+cl+'">'+bar.open.toFixed(d)+'</span> <span class="'+cl+'">'+bar.high.toFixed(d)+'</span> <span class="'+cl+'">'+bar.low.toFixed(d)+'</span> <span class="'+cl+'">'+bar.close.toFixed(d)+'</span></span><span class="chg '+(ch>=0?"up":"down")+'">'+sg+Math.abs(pc).toFixed(2)+"%</span>";indVals(p,i);return}
   p.ohlc.innerHTML='<span class="ov">O<span class="'+cl+'">'+bar.open.toFixed(d)+'</span> H<span class="'+cl+'">'+bar.high.toFixed(d)+'</span> L<span class="'+cl+'">'+bar.low.toFixed(d)+'</span> C<span class="'+cl+'">'+bar.close.toFixed(d)+'</span></span><span class="chg '+(ch>=0?"up":"down")+'">'+sg+Math.abs(ch).toFixed(d)+" ("+sg+Math.abs(pc).toFixed(2)+"%)</span>";
   indVals(p,i);
 }
@@ -2139,7 +2143,7 @@ function buildTicket(){
     '<details class="tk-more"><summary>More</summary><label class="toggle"><input type="checkbox" id="previewOn"> Show the order on the chart first, then Place</label>'+
     '<div class="frow"><label for="commIn">Commission per lot ($, round trip)</label><input type="number" id="commIn" step="0.5" min="0"></div></details>'+
     '<div class="sides big"><button class="sidebtn sell" id="sellBtn"><span id="sellLbl">SELL</span><b id="bidPx">—</b></button><button class="sidebtn buy" id="buyBtn"><span id="buyLbl">BUY</span><b id="askPx">—</b></button></div>'+
-    '<div class="inl" style="justify-content:space-between"><button class="btn sm" id="closeAllBtn">Close all · X</button><span class="muted" style="font-size:11.5px">B / S keys · drag lines to adjust</span></div>';
+    '<div class="inl" style="justify-content:space-between"><button class="btn sm" id="closeAllBtn"><span class="kh">Close all · X</span><span class="mh">Close all</span></button><span class="muted" style="font-size:11.5px"><span class="kh">B / S keys · </span>drag lines to adjust</span></div>';
   $("ticketSlot").appendChild(el);
   const r=()=>G.risk;
   $("sellBtn").onclick=()=>onSide(-1);$("buyBtn").onclick=()=>onSide(1);
@@ -3461,7 +3465,10 @@ const _select0=select;select=function(d,dsId){_select0(d,dsId);try{if(G.dock&&G.
 // ---- auto / log / % scale ----
 function scaleBtns(p){let w=p.el.querySelector(".scalebtns");if(!w){w=document.createElement("div");w.className="scalebtns";w.innerHTML='<button data-sm="pct" title="Percent scale">%</button><button data-sm="log" title="Log scale">log</button><button data-sm="auto" title="Auto-fit prices">auto</button>';p.el.appendChild(w);
     w.addEventListener("click",e=>{const b=e.target.closest("[data-sm]");if(!b)return;const c=cfg(p),k=b.dataset.sm;
-      if(k==="auto")c.autoScale=c.autoScale===false?true:false;else c.scaleMode=c.scaleMode===(k==="log"?1:2)?0:(k==="log"?1:2);applyScale(p);markDirty(p);save()})}
+      if(k==="auto")c.autoScale=c.autoScale===false?true:false;else c.scaleMode=c.scaleMode===(k==="log"?1:2)?0:(k==="log"?1:2);applyScale(p);markDirty(p);save()})
+  // dragging the price axis switches LWC autoScale off internally; mirror that in cfg + the button (TradingView behaviour)
+  const syncA=()=>setTimeout(()=>{let a;try{a=p.chart.priceScale("right").options().autoScale}catch(e){return}const c=cfg(p);if(a!==(c.autoScale!==false)){c.autoScale=a;w.querySelector('[data-sm="auto"]').setAttribute("aria-pressed",String(a));markDirty(p);save()}},30);
+  p.el.addEventListener("pointerup",syncA,true);p.el.addEventListener("pointercancel",syncA,true);p.el.addEventListener("touchend",syncA,true);p.el.addEventListener("dblclick",syncA,true)}
   return w}
 function applyScale(p){const c=cfg(p),w=scaleBtns(p),m=c.scaleMode||0,a=c.autoScale!==false;try{p.chart.priceScale("right").applyOptions({mode:m,autoScale:a})}catch(e){}
   w.querySelector('[data-sm="pct"]').setAttribute("aria-pressed",String(m===2));w.querySelector('[data-sm="log"]').setAttribute("aria-pressed",String(m===1));w.querySelector('[data-sm="auto"]').setAttribute("aria-pressed",String(a))}
@@ -3834,7 +3841,7 @@ function setJumpRange(){const ds=activeDs();$("jumpDate").min=fmtDate(ds.times[0
 
 function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.innerHTML='<span><b>New here?</b> 1. Click <b>Select bar</b> (or <b>Random</b>) to pick a start candle · 2. Press <b>Play</b> (Space) · 3. Press <b>B</b> to buy or <b>S</b> to sell. Prices are simulated practice data until you import your own (More → Import).</span><button class="btn sm solid" id="tipOk">Got it</button>';t.hidden=false;$("tipOk").onclick=()=>{G.tipDone=true;t.hidden=true;save()}}
 // ================= persistence =================
-const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl"];
+const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl","mLegMin"];
 let saveT;
 function saveNow(){clearTimeout(saveT);saveT=null;try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}}
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
@@ -5081,6 +5088,7 @@ function mMore(){
   let h='<div class="mcards">'+'<button class="mcard" data-mm="live" aria-pressed="'+liveOn+'">'+MI(MICON.live,22)+"<b>Live</b><small>Real-time charts</small></button>"+'<button class="mcard" data-mm="replay" aria-pressed="'+!liveOn+'">'+MI(MICON.replay,22)+"<b>Replay</b><small>Practise on past bars</small></button></div>";
   h+="<h6>Chart</h6><div class=\"mgroup\">"+mRow("ind",MICON.ind,"Indicators")+mRow("panel:alerts",MICON.alerts,"Alerts")+mRow("panel:objects",MICON.layers,"Object list","Every drawing on this symbol")+mRow("cs",MICON.gear,"Chart settings","Colors, scales, status line")+mRow("snap",MICON.cam,"Snapshot")+mRow("resetView",MICON.reset,"Reset chart view")+
     '<div class="mxrow" role="group" aria-label="Trading hours">'+MI(MICON.clock)+'<span class="ml">Trading hours</span><span class="mseg"><button data-ms="ETH" aria-pressed="'+!rth+'">ETH</button><button data-ms="RTH" aria-pressed="'+rth+'">RTH</button></span></div>'+
+    '<div class="mxrow" role="group" aria-label="Show on chart">'+MI(MICON.ind)+'<span class="ml">On chart</span><span class="mseg">'+(document.body.classList.contains("live")?"":'<button data-mshow="otb" aria-pressed="'+!(G.cstyle&&G.cstyle.otb===false)+'">Buy/Sell</button>')+'<button data-mshow="inds" aria-pressed="'+!G.mLegMin+'">Indicators</button></span></div>'+
     '<div class="mxrow" role="group" aria-label="Price scale">'+MI(MICON.dash)+'<span class="ml">Price scale</span><span class="mseg">'+[["pct","%"],["log","Log"]].map(([k,l])=>{const on=cfg(activePane()).scaleMode===(k==="log"?1:2);return'<button data-msm="'+k+'" aria-pressed="'+on+'">'+l+'</button>'}).join("")+'</span></div>'+'<label class="mxrow">'+MI(MICON.globe)+'<span class="ml">Time zone</span><select data-mirror="tzSel" aria-label="Time zone">'+opt("tzSel")+"</select></label>"+
     (n>1?'<div class="mxrow" role="group" aria-label="Chart shown">'+MI(MICON.chart)+'<span class="ml">Chart shown<small>Your layout has '+n+" charts</small></span><span class=\"mseg\">"+panes.map(p=>'<button data-mp="'+p.i+'" aria-pressed="'+(G.active===p.i)+'">'+(p.i+1)+"</button>").join("")+"</span></div>":"")+
     '</div><div class="mpair">'+mRow("undo",MICON.undo,"Undo",null,"")+mRow("redo",MICON.redo,"Redo",null,"")+"</div>";
@@ -5095,6 +5103,7 @@ function mMore(){
   mSheet("more","Menu",h,e=>{
     if(e.target.closest("[data-mm]"))return mModeClick(e);
     const s=e.target.closest("[data-ms]");if(s){const b=$("sessSeg").querySelector('[data-s="'+s.dataset.ms+'"]');if(b)b.click();s.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===s)));return}
+    const mw=e.target.closest("[data-mshow]");if(mw){if(mw.dataset.mshow==="otb"){G.cstyle=G.cstyle||{};G.cstyle.otb=G.cstyle.otb===false;if(G.cstyle.otb)G.mLegMin=false;mw.setAttribute("aria-pressed",String(G.cstyle.otb))}else{G.mLegMin=!G.mLegMin;mw.setAttribute("aria-pressed",String(!G.mLegMin))}renderLegends();save();return}
     const sm=e.target.closest("[data-msm]");if(sm){const b=activePane().el.querySelector('.scalebtns [data-sm="'+sm.dataset.msm+'"]');if(b){b.click();const m=cfg(activePane()).scaleMode;sm.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(m===(x.dataset.msm==="log"?1:2))))}return}
     const pp=e.target.closest("[data-mp]");if(pp){setActive(+pp.dataset.mp);mClose();return}});
   const s=$("msheet");s.querySelectorAll("[data-mirror]").forEach(sel=>sel.onchange=()=>{const t=$(sel.dataset.mirror);t.value=sel.value;t.dispatchEvent(new Event("change",{bubbles:true}))});
@@ -5125,7 +5134,7 @@ function mSwipe(el,handleSel,close){el.addEventListener("pointerdown",e=>{if(!is
   addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)})}
 function mApply(){const on=MQ.matches;if(on===isM&&document.body.classList.contains("m")===on)return;isM=on;document.body.classList.toggle("m",on);
   if(on){closePop();if(G.dock.open)mDockClose();if(G.ticketFloat)setTicketFloat(false);$("flyout").hidden=true}else{mClose()}
-  panes.forEach(p=>{p.dirty=true});mPanes();favUI();tipUI();renderHdr();mSync();dispatchEvent(new Event("resize"))}
+  panes.forEach(p=>{p.dirty=true});mPanes();favUI();tipUI();renderHdr();renderLegends();mSync();dispatchEvent(new Event("resize"))}
 // TradingView on a phone: the crosshair goes away when the finger lifts; a button brings you back to the newest bar
 function mPanes(){panes.forEach(p=>{try{p.chart.applyOptions({trackingMode:{exitMode:isM?0:1}})}catch(_){}if(!p._mLat){p._mLat=1;p.chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{if(p===activePane())mLatestUI()})}});mLatestUI()}
 function mLatestUI(){const b=$("mLatest"),p=activePane();if(!b||!p)return;let far=false;try{far=isM&&G.view==="chart"&&p.chart.timeScale().scrollPosition()<-2}catch(_){}if(b.hidden===far)b.hidden=!far}

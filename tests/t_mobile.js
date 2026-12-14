@@ -18,7 +18,7 @@ const {open}=require('./ph.js');
  const sc0=await pg.evaluate(()=>[scrollX,scrollY,document.scrollingElement.scrollTop,visualViewport.scale]);
  // deselect by tapping empty chart
  await E('(()=>{const p=activePane();const ds=dsOf(p);const v=p.view,n=v.length;const d={id:"dsel",type:"trend",ds:ds.id,p1:{t:v[n-30].time,p:v[n-30].close},p2:{t:v[n-5].time,p:v[n-5].close},color:"#fff",w:1.5,dash:0};pushDrawing(d);select(d,ds.id)})()');
- ok(await E('!!selected'),'line selected');await tapAt(box.x+box.w*.3,box.y+box.h*.55);ok(!(await E('!!selected')),'tap on empty chart deselects');await E('(()=>{const l=G.drawings[activeDs().id];l.splice(l.findIndex(d=>d.id==="dsel"),1);markDirty()})()');
+ ok(await E('!!selected'),'line selected');{const ly=await E('(()=>{const p=activePane(),v=p.view,n=v.length;return p.candle.priceToCoordinate((v[n-30].close+v[n-5].close)/2)})()');await tapAt(box.x+box.w*.3,box.y+box.h*(ly!=null&&ly<box.h*.6?.85:.45))}ok(!(await E('!!selected')),'tap on empty chart deselects');await E('(()=>{const l=G.drawings[activeDs().id];l.splice(l.findIndex(d=>d.id==="dsel"),1);markDirty()})()');
  // crosshair hides when the finger lifts
  let chN=0;await pg.evaluate(()=>{window.__chOn=null;window.__rd._e('activePane()').chart.subscribeCrosshairMove(p=>{window.__chOn=!!p.point})});
  await T('touchStart',[[cx,cy]]);await pg.waitForTimeout(700);await T('touchMove',[[cx+20,cy+5]]);await pg.waitForTimeout(60);const chDuring=await pg.evaluate(()=>window.__chOn);await T('touchEnd',[]);await pg.waitForTimeout(200);
@@ -66,6 +66,19 @@ const {open}=require('./ph.js');
  let ch=0;await pg.evaluate(()=>{window.__chN=0;window.__rd._e('activePane()').chart.subscribeCrosshairMove(p=>{if(p.point)window.__chN++})});
  await T('touchStart',[[cx,cy]]);await pg.waitForTimeout(700);await T('touchMove',[[cx+30,cy+10]]);await pg.waitForTimeout(50);await T('touchMove',[[cx+60,cy+20]]);await pg.waitForTimeout(50);await T('touchEnd',[]);
  ch=await pg.evaluate(()=>window.__chN);ok(ch>0,'long press shows crosshair ('+ch+')');
+ // status line: all four prices + % fit (no cut-off close)
+ const oh=await E('const e=activePane().ohlc;[e.scrollWidth,e.clientWidth,e.textContent]');ok(oh[0]<=oh[1]+1&&/%/.test(oh[2])&&!/[OHLC]\d/.test(oh[2]),'OHLC fits '+oh);
+ // dragging the price axis turns auto off; one tap turns it back on
+ {const r=await E('const r=activePane().el.querySelector(".chart").getBoundingClientRect();[r.right,r.top,r.height]');const x=r[0]-22,y=r[1]+r[2]*0.4;
+  await T('touchStart',[[x,y]]);for(let i=1;i<=10;i++){await T('touchMove',[[x,y+i*12]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(600);
+  const A='const p=activePane();[p.chart.priceScale("right").options().autoScale,cfg(p).autoScale,p.el.querySelector(\'[data-sm="auto"]\').getAttribute("aria-pressed")]';
+  let a=await E(A);ok(a[0]===false&&a[1]===false&&a[2]==='false','scale drag turns auto off '+a);
+  await E('activePane().el.querySelector(\'[data-sm="auto"]\').click()');await pg.waitForTimeout(200);a=await E(A);ok(a[0]===true&&a[1]===true&&a[2]==='true','one tap turns auto on '+a)}
+ // legend fold: arrow hides Buy/Sell + indicator rows, remembers it, tap again restores
+ {const LH='activePane().el.querySelector(".legend").getBoundingClientRect().height';const h0=await E(LH);
+  const mb=await E('const r=activePane().el.querySelector(".legend .mlegt").getBoundingClientRect();[r.x+r.width/2,r.y+r.height/2]');await tapAt(mb[0],mb[1]);await pg.waitForTimeout(200);
+  const h1=await E(LH);ok(h1<h0-20&&await E('G.mLegMin===true&&SAVE_KEYS.includes("mLegMin")'),'legend folds '+h0+'->'+h1);
+  const mb2=await E('const r=activePane().el.querySelector(".legend .mlegt").getBoundingClientRect();[r.x+r.width/2,r.y+r.height/2]');await tapAt(mb2[0],mb2[1]);await pg.waitForTimeout(200);ok(Math.abs(await E(LH)-h0)<2&&!(await E('G.mLegMin')),'legend unfolds')}
  // layout fits: nothing wider than the screen
  const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
