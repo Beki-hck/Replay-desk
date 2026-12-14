@@ -86,6 +86,12 @@ const {open}=require('./ph.js');
   if(hasOtb){await E('document.querySelector(\'[data-mshow="otb"]\').click()');await pg.waitForTimeout(150);ok(!(await vis('.otb'))&&!(await vis('.inds')),'both off');
    await E('document.querySelector(\'[data-mshow="otb"]\').click()');await pg.waitForTimeout(150);ok((await vis('.otb'))&&!(await vis('.inds')),'Buy/Sell back on leaves indicators off')}
   await E('document.querySelector(\'[data-mshow="inds"]\').click()');await pg.waitForTimeout(150);ok((await vis('.inds'))&&(await vis('.otb'))===hasOtb,'all back on');await E('mClose()');await pg.waitForTimeout(400)}
+ // alerts: long-press shows a big + at the crosshair price, it stays after lift, tap -> Add alert -> dialog
+ {const ax=box.x+box.w*.5,ay=box.y+box.h*.6;const PV='(()=>{const b=activePane().chartEl._plus;if(!b||b.hidden)return null;const r=b.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.width]})()';
+  await T('touchStart',[[ax,ay]]);await pg.waitForTimeout(700);await T('touchMove',[[ax+4,ay+16]]);await pg.waitForTimeout(80);await T('touchEnd',[]);await pg.waitForTimeout(400);
+  const v=await E(PV);ok(v&&v[2]>=34,'alert + shows after long-press '+v);
+  if(v){await tapAt(v[0],v[1]);await pg.waitForTimeout(400);const has=await pg.evaluate(()=>!!document.querySelector('.pop [data-cm="alert"]'));ok(has,'+ opens price menu');
+   if(has){await pg.evaluate(()=>document.querySelector('.pop [data-cm="alert"]').click());await pg.waitForTimeout(400);ok(await pg.evaluate(()=>/Create alert/.test(document.body.innerText)),'Add alert opens dialog');await E('closeModal()');await pg.waitForTimeout(300)}}}
  // layout fits: nothing wider than the screen
  const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
