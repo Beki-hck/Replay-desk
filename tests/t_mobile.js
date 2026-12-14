@@ -69,7 +69,7 @@ const {open}=require('./ph.js');
  // status line: all four prices + % fit (no cut-off close)
  const oh=await E('const e=activePane().ohlc;[e.scrollWidth,e.clientWidth,e.textContent]');ok(oh[0]<=oh[1]+1&&/%/.test(oh[2])&&!/[OHLC]\d/.test(oh[2]),'OHLC fits '+oh);
  // dragging the price axis turns auto off; one tap turns it back on
- {const r=await E('const r=activePane().el.querySelector(".chart").getBoundingClientRect();[r.right,r.top,r.height]');const x=r[0]-22,y=r[1]+r[2]*0.4;
+ {const r=await E('const r=activePane().el.querySelector(".chart").getBoundingClientRect();[r.right,r.top,r.height]');const py=await E('activePane().chartEl._plus._y||0');const x=r[0]-22,y=r[1]+r[2]*(py<r[2]/2?0.75:0.25);
   await T('touchStart',[[x,y]]);for(let i=1;i<=10;i++){await T('touchMove',[[x,y+i*12]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(600);
   const A='const p=activePane();[p.chart.priceScale("right").options().autoScale,cfg(p).autoScale,p.el.querySelector(\'[data-sm="auto"]\').getAttribute("aria-pressed")]';
   let a=await E(A);ok(a[0]===false&&a[1]===false&&a[2]==='false','scale drag turns auto off '+a);
@@ -86,12 +86,14 @@ const {open}=require('./ph.js');
   if(hasOtb){await E('document.querySelector(\'[data-mshow="otb"]\').click()');await pg.waitForTimeout(150);ok(!(await vis('.otb'))&&!(await vis('.inds')),'both off');
    await E('document.querySelector(\'[data-mshow="otb"]\').click()');await pg.waitForTimeout(150);ok((await vis('.otb'))&&!(await vis('.inds')),'Buy/Sell back on leaves indicators off')}
   await E('document.querySelector(\'[data-mshow="inds"]\').click()');await pg.waitForTimeout(150);ok((await vis('.inds'))&&(await vis('.otb'))===hasOtb,'all back on');await E('mClose()');await pg.waitForTimeout(400)}
- // alerts: long-press shows a big + at the crosshair price, it stays after lift, tap -> Add alert -> dialog
- {const ax=box.x+box.w*.5,ay=box.y+box.h*.6;const PV='(()=>{const b=activePane().chartEl._plus;if(!b||b.hidden)return null;const r=b.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.width]})()';
-  await T('touchStart',[[ax,ay]]);await pg.waitForTimeout(700);await T('touchMove',[[ax+4,ay+16]]);await pg.waitForTimeout(80);await T('touchEnd',[]);await pg.waitForTimeout(400);
-  const v=await E(PV);ok(v&&v[2]>=34,'alert + shows after long-press '+v);
-  if(v){await tapAt(v[0],v[1]);await pg.waitForTimeout(400);const has=await pg.evaluate(()=>!!document.querySelector('.pop [data-cm="alert"]'));ok(has,'+ opens price menu');
-   if(has){await pg.evaluate(()=>document.querySelector('.pop [data-cm="alert"]').click());await pg.waitForTimeout(400);ok(await pg.evaluate(()=>/Create alert/.test(document.body.innerText)),'Add alert opens dialog');await E('closeModal()');await pg.waitForTimeout(300)}}}
+ // alerts: fixed + on the price axis; tap -> menu at last price; drag -> menu at the dragged price -> Add alert opens the dialog
+ {await pg.waitForTimeout(700);const PV='(()=>{const b=activePane().chartEl._plus;if(!b||b.hidden)return null;const r=b.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.width,r.right<=innerWidth]})()';
+  const v=await E(PV);ok(v&&v[2]>=28&&v[3],'+ sits on the price axis '+v);
+  if(v){await tapAt(v[0],v[1]);await pg.waitForTimeout(400);ok(await pg.evaluate(()=>!!document.querySelector('.pop [data-cm="alert"]')),'tap + opens price menu');await E('closePop()');await pg.waitForTimeout(300);
+   const before=await E('activePane().chartEl._plus._y');await T('touchStart',[[v[0],v[1]]]);for(let i=1;i<=8;i++){await T('touchMove',[[v[0],v[1]-i*12]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(400);
+   const txt=await pg.evaluate(()=>{const m=document.querySelector('.pop [data-cm="alert"]');return m&&m.innerText});const pr=await E('pOf(activePane(),'+(before-96)+')');const got=txt&&parseFloat(txt.match(/at ([\d.]+)/)[1]);
+   const tick=await E('(()=>{const p=activePane();return Math.abs(pOf(p,10)-pOf(p,11))})()');ok(got&&Math.abs(got-pr)<=tick*3,'drag + picks the dragged price '+pr+' / '+txt);
+   if(txt){await pg.evaluate(()=>document.querySelector('.pop [data-cm="alert"]').click());await pg.waitForTimeout(400);ok(await pg.evaluate(()=>/Create alert/.test(document.body.innerText)),'Add alert opens dialog');await E('closeModal()');await pg.waitForTimeout(300)}}}
  // layout fits: nothing wider than the screen
  const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
