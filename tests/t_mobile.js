@@ -79,6 +79,13 @@ const {open}=require('./ph.js');
   const mb=await E('const r=activePane().el.querySelector(".legend .mlegt").getBoundingClientRect();[r.x+r.width/2,r.y+r.height/2]');await tapAt(mb[0],mb[1]);await pg.waitForTimeout(200);
   const h1=await E(LH);ok(h1<h0-20&&await E('G.mLegMin===true&&SAVE_KEYS.includes("mLegMin")'),'legend folds '+h0+'->'+h1);
   const mb2=await E('const r=activePane().el.querySelector(".legend .mlegt").getBoundingClientRect();[r.x+r.width/2,r.y+r.height/2]');await tapAt(mb2[0],mb2[1]);await pg.waitForTimeout(200);ok(Math.abs(await E(LH)-h0)<2&&!(await E('G.mLegMin')),'legend unfolds')}
+ // More > On chart: each switch hides only its own row
+ {const vis=sel=>E('(()=>{const e=activePane().el.querySelector(".legend '+sel+'");return !!e&&e.getClientRects().length>0})()');const hasOtb=await vis('.otb');
+  await E('mMore()');await pg.waitForTimeout(400);await E('document.querySelector(\'[data-mshow="inds"]\').click()');await pg.waitForTimeout(150);
+  ok(!(await vis('.inds'))&&(await vis('.otb'))===hasOtb,'Indicators switch hides only indicators');
+  if(hasOtb){await E('document.querySelector(\'[data-mshow="otb"]\').click()');await pg.waitForTimeout(150);ok(!(await vis('.otb'))&&!(await vis('.inds')),'both off');
+   await E('document.querySelector(\'[data-mshow="otb"]\').click()');await pg.waitForTimeout(150);ok((await vis('.otb'))&&!(await vis('.inds')),'Buy/Sell back on leaves indicators off')}
+  await E('document.querySelector(\'[data-mshow="inds"]\').click()');await pg.waitForTimeout(150);ok((await vis('.inds'))&&(await vis('.otb'))===hasOtb,'all back on');await E('mClose()');await pg.waitForTimeout(400)}
  // layout fits: nothing wider than the screen
  const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
