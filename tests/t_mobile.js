@@ -1,0 +1,65 @@
+// Phone UI test (touch): node tests/t_mobile.js replay-desk.html [width height]
+// Needs tests/package from `npm pack lightweight-charts@5.0.9` (untarred). Run at 390 844, 360 800, 320 568, 844 390, 667 375.
+const {open}=require('./ph.js');
+(async()=>{const [f,w,h]=process.argv.slice(2);const W=+w||390,H=+h||844;const {b,ctx,pg,errs,E}=await open(f,{w:W,h:H});
+ const cdp=await ctx.newCDPSession(pg);let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};
+ const T=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((p,i)=>({x:p[0],y:p[1],id:i}))});
+ const drag=async(x1,y1,x2,y2,n=10,hold=0)=>{await T('touchStart',[[x1,y1]]);if(hold)await pg.waitForTimeout(hold);for(let i=1;i<=n;i++){await T('touchMove',[[x1+(x2-x1)*i/n,y1+(y2-y1)*i/n]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(120)};
+ const tapAt=async(x,y)=>{await T('touchStart',[[x,y]]);await pg.waitForTimeout(40);await T('touchEnd',[]);await pg.waitForTimeout(150)};
+ const tap=async s=>{await (await pg.$(s)).tap();await pg.waitForTimeout(200)};
+ ok(await pg.evaluate(()=>document.body.classList.contains('m')),'mobile mode on');
+ await tap('#tipOk');
+ const box=await pg.evaluate(()=>{const p=window.__rd.panes.find(p=>p.el.offsetParent);const r=p.chartEl.getBoundingClientRect();return{x:r.left,y:r.top,w:p.pw,h:p.ph}});
+ ok(box.w>W-(W>H?150:90)&&box.h>H*(W>H?.6:.55),'chart big enough '+JSON.stringify(box));
+ const cx=box.x+box.w*.5,cy=box.y+box.h*.6,U=box.h/10;
+ const nD=()=>E('(G.drawings[activeDs().id]||[]).length');
+ const range=()=>E('JSON.stringify(activePane().chart.timeScale().getVisibleLogicalRange())');
+ // no page scroll / zoom
+ const sc0=await pg.evaluate(()=>[scrollX,scrollY,document.scrollingElement.scrollTop,visualViewport.scale]);
+ // pan by drag
+ const r0=await range();await drag(cx,cy,cx+120,cy+10);const r1=await range();ok(r0!==r1,'drag pans the chart');
+ const sc1=await pg.evaluate(()=>[scrollX,scrollY,document.scrollingElement.scrollTop,visualViewport.scale]);ok(JSON.stringify(sc0)===JSON.stringify(sc1),'page did not scroll '+sc1);
+ // pinch zoom
+ const bs0=await E('activePane().chart.timeScale().options().barSpacing');
+ await T('touchStart',[[cx-30,cy],[cx+30,cy]]);for(let i=1;i<=8;i++){await T('touchMove',[[cx-30-i*8,cy],[cx+30+i*8,cy]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(200);
+ const bs1=await E('activePane().chart.timeScale().options().barSpacing');ok(bs1>bs0,'pinch zooms in '+bs0+'->'+bs1);
+ const sc2=await pg.evaluate(()=>visualViewport.scale);ok(sc2===1,'page not zoomed');
+ // trend line by drag
+ let n0=await nD();await tap('#mDraw');ok(await pg.isVisible('#msheet'),'tools sheet opens');await tap('#msheet [data-mt="trend"]');
+ ok(!(await pg.isVisible('#msheet')),'sheet closes on pick');ok(await pg.isVisible('#mHint'),'hint shown');
+ await drag(cx-80,cy+U,cx+40,cy-U);ok(await nD()===n0+1,'drag draws a trend line');ok(await E('tool')==='cursor','tool back to cursor');ok(!(await pg.isVisible('#mHint')),'hint hidden after');
+ const d1=JSON.parse(await E('JSON.stringify((G.drawings[activeDs().id]||[]).slice(-1)[0])'));ok(d1.type==='trend'&&d1.p2&&Math.abs(d1.p2.p-d1.p1.p)>0,'trend has two points');
+ // trend by tap-tap
+ n0=await nD();await tap('#mDraw');await tap('#msheet [data-mt="trend"]');await tapAt(cx-90,cy-U);await pg.waitForTimeout(100);await tapAt(cx+20,cy+U);
+ ok(await nD()===n0+1,'tap-tap draws a trend line');const d2=JSON.parse(await E('JSON.stringify((G.drawings[activeDs().id]||[]).slice(-1)[0])'));ok(d2.p2&&d2.p2.p!==d2.p1.p&&d2.p2.t!==d2.p1.t,'tap-tap end point at second tap');
+ // horizontal line one tap
+ n0=await nD();await tap('#mDraw');await tap('#msheet [data-mt="hline"]');await tapAt(cx,cy+U*.5);ok(await nD()===n0+1,'one tap places a horizontal line');
+ // select a line by tapping near it (touch tolerance) and drag it
+ await tapAt(box.x+box.w-90,box.y+box.h*.8);// deselect by tapping empty area
+ const hy=await E('yOf(activePane(),(G.drawings[activeDs().id]||[]).slice(-1)[0].p1.p)');
+ await tapAt(cx-30,box.y+hy+10);ok(await E('selected&&selected.type')==='hline','tap 10px off selects the line');
+ const p0=await E('selected.p1.p');await pg.waitForTimeout(500);await drag(cx-30,box.y+hy+4,cx-30,box.y+hy-2*U);const p1=await E('selected.p1.p');ok(p1>p0,'drag moves the line up '+p0+'->'+p1);
+
+ // timeframe chip
+ const tf0=await E('cfg(activePane()).tf');const chip=await pg.$('#hdrChart .qtf:not(.on)');const want=await chip.getAttribute('data-qtf');await chip.tap();await pg.waitForTimeout(300);ok(await E('cfg(activePane()).tf')===want,'tf chip switches '+tf0+'->'+want);
+ // tf sheet
+ await tap('#hdrChart .tfbtn');ok(await pg.isVisible('.tfpop'),'tf sheet');await tap('.tfpop [data-go="4h"]');ok(await E('cfg(activePane()).tf')==='4h','tf sheet picks 4h');
+ // replay: random + step + play
+ await tap('#randBtn');await pg.waitForTimeout(400);const b0=await E('activePane().b');await tap('#stepBtn');await pg.waitForTimeout(200);ok(await E('activePane().b')!==b0,'step forward works');
+ // trade sheet: buy
+ await tap('#mnav [data-m=trade]');ok(await pg.isVisible('#dock'),'trade sheet open');const bb=await pg.$('#buyBtn');ok(bb&&await bb.isVisible(),'buy button visible without scrolling');
+ const t0=await E('S().trades.length+S().orders.length');await bb.tap();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#dock')),'sheet closes to show the order on the chart');ok(await E('!!draft'),'draft order shown');await pg.screenshot({path:'m1-draft.png'});await tap('.floatbar [data-a=place]');await pg.waitForTimeout(300);ok(await E('S().trades.length+S().orders.length')>t0,'buy opens a trade');
+ await tap('#mnav [data-m=trade]');// swipe down to close
+ const hd=await pg.$('#dock .dockHead');const hb=await hd.boundingBox();await drag(hb.x+hb.width/2,hb.y+20,hb.x+hb.width/2,hb.y+220,8);ok(!(await pg.isVisible('#dock')),'swipe down closes the sheet');
+ await pg.waitForTimeout(600);// backdrop closes
+ await tap('#mnav [data-m=watch]');ok(await pg.isVisible('#dock'),'watch sheet');await tapAt(W/2,30);ok(!(await pg.isVisible('#dock')),'tap outside closes sheet');
+ // more -> tester -> chart
+ await tap('#mnav [data-m=more]');await tap('#msheet [data-ma=tester]');ok(await E('G.view')==='test','tester reachable');await tap('#mnav [data-m=dash]');ok(await E('G.view')==='dash','dashboard reachable');await tap('#mnav [data-m=chart]');ok(await E('G.view')==='chart','back to chart');
+ // long-press shows crosshair (LWC tracking mode)
+ let ch=0;await pg.evaluate(()=>{window.__chN=0;window.__rd._e('activePane()').chart.subscribeCrosshairMove(p=>{if(p.point)window.__chN++})});
+ await T('touchStart',[[cx,cy]]);await pg.waitForTimeout(700);await T('touchMove',[[cx+30,cy+10]]);await pg.waitForTimeout(50);await T('touchMove',[[cx+60,cy+20]]);await pg.waitForTimeout(50);await T('touchEnd',[]);
+ ch=await pg.evaluate(()=>window.__chN);ok(ch>0,'long press shows crosshair ('+ch+')');
+ // layout fits: nothing wider than the screen
+ const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
+ ok(!errs.length,'no errors '+errs.join(' | '));
+ console.log(`t_mobile ${W}x${H}: ${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();

@@ -77,6 +77,12 @@ node ai-eval/run-eval.mjs --nq <NQ 1m csv> --es <ES 1m csv> --models gemma3:4b,q
 2. Import 1-minute candles: **More → Import**.
 3. For AI range: install Ollama, run `ollama pull gemma3:4b`, and once run `setx OLLAMA_ORIGINS *` (Windows) so Ollama answers a page opened from a file. Then restart Ollama.
 
+## On a phone
+
+Open the live site on your phone. Nocta switches to a phone layout on its own: one chart, a timeframe strip in the top bar, a bottom tab bar (Watchlist, Chart, Trade or Alerts, Dashboard, More), a pencil button for drawing tools, and menus that slide up from the bottom. Drag to scroll the chart, pinch to zoom, press and hold for the crosshair. Draw by dragging, or tap the start and then the end.
+
+To install it like an app: in Chrome on Android open **More → Install Nocta**; on iPhone, in Safari tap **Share → Add to Home Screen**. It then opens full screen and the app itself still opens without a connection (live prices need one). The install files are `manifest.webmanifest`, `sw.js` and `icons/`. The single `replay-desk.html` still works on its own from a disk.
+
 ## Tests
 
 ```
