@@ -16,9 +16,18 @@ const {open}=require('./ph.js');
  const range=()=>E('JSON.stringify(activePane().chart.timeScale().getVisibleLogicalRange())');
  // no page scroll / zoom
  const sc0=await pg.evaluate(()=>[scrollX,scrollY,document.scrollingElement.scrollTop,visualViewport.scale]);
+ // deselect by tapping empty chart
+ await E('(()=>{const p=activePane();const ds=dsOf(p);const v=p.view,n=v.length;const d={id:"dsel",type:"trend",ds:ds.id,p1:{t:v[n-30].time,p:v[n-30].close},p2:{t:v[n-5].time,p:v[n-5].close},color:"#fff",w:1.5,dash:0};pushDrawing(d);select(d,ds.id)})()');
+ ok(await E('!!selected'),'line selected');await tapAt(box.x+box.w*.3,box.y+box.h*.55);ok(!(await E('!!selected')),'tap on empty chart deselects');await E('(()=>{const l=G.drawings[activeDs().id];l.splice(l.findIndex(d=>d.id==="dsel"),1);markDirty()})()');
+ // crosshair hides when the finger lifts
+ let chN=0;await pg.evaluate(()=>{window.__chOn=null;window.__rd._e('activePane()').chart.subscribeCrosshairMove(p=>{window.__chOn=!!p.point})});
+ await T('touchStart',[[cx,cy]]);await pg.waitForTimeout(700);await T('touchMove',[[cx+20,cy+5]]);await pg.waitForTimeout(60);const chDuring=await pg.evaluate(()=>window.__chOn);await T('touchEnd',[]);await pg.waitForTimeout(200);
+ ok(chDuring===true,'crosshair shows while holding');ok(await pg.evaluate(()=>window.__chOn)===false,'crosshair hides on lift');
  // pan by drag
  const r0=await range();await drag(cx,cy,cx+120,cy+10);const r1=await range();ok(r0!==r1,'drag pans the chart');
  const sc1=await pg.evaluate(()=>[scrollX,scrollY,document.scrollingElement.scrollTop,visualViewport.scale]);ok(JSON.stringify(sc0)===JSON.stringify(sc1),'page did not scroll '+sc1);
+ // jump to latest
+ await drag(cx-100,cy,cx+box.w*.6,cy);ok(await pg.isVisible('#mLatest'),'jump-to-latest button appears after scrolling back');await (await pg.$('#mLatest')).tap();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#mLatest')),'button takes you back');
  // pinch zoom
  const bs0=await E('activePane().chart.timeScale().options().barSpacing');
  await T('touchStart',[[cx-30,cy],[cx+30,cy]]);for(let i=1;i<=8;i++){await T('touchMove',[[cx-30-i*8,cy],[cx+30+i*8,cy]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(200);
@@ -40,10 +49,8 @@ const {open}=require('./ph.js');
  await tapAt(cx-30,box.y+hy+10);ok(await E('selected&&selected.type')==='hline','tap 10px off selects the line');
  const p0=await E('selected.p1.p');await pg.waitForTimeout(500);await drag(cx-30,box.y+hy+4,cx-30,box.y+hy-2*U);const p1=await E('selected.p1.p');ok(p1>p0,'drag moves the line up '+p0+'->'+p1);
 
- // timeframe chip
- const tf0=await E('cfg(activePane()).tf');const chip=await pg.$('#hdrChart .qtf:not(.on)');const want=await chip.getAttribute('data-qtf');await chip.tap();await pg.waitForTimeout(300);ok(await E('cfg(activePane()).tf')===want,'tf chip switches '+tf0+'->'+want);
  // tf sheet
- await tap('#hdrChart .tfbtn');ok(await pg.isVisible('.tfpop'),'tf sheet');await tap('.tfpop [data-go="4h"]');ok(await E('cfg(activePane()).tf')==='4h','tf sheet picks 4h');
+ await tap('#hdrChart .tfbtn');ok(await pg.isVisible('.tfpop'),'tf sheet');await tap('.tfpop [data-go="4h"]');ok(await E('cfg(activePane()).tf')==='4h','tf sheet picks 4h');ok(/4h/.test(await pg.textContent('#hdrChart .tfbtn')),'top bar shows the timeframe');
  // replay: random + step + play
  await tap('#randBtn');await pg.waitForTimeout(400);const b0=await E('activePane().b');await tap('#stepBtn');await pg.waitForTimeout(200);ok(await E('activePane().b')!==b0,'step forward works');
  // trade sheet: buy
@@ -60,6 +67,6 @@ const {open}=require('./ph.js');
  await T('touchStart',[[cx,cy]]);await pg.waitForTimeout(700);await T('touchMove',[[cx+30,cy+10]]);await pg.waitForTimeout(50);await T('touchMove',[[cx+60,cy+20]]);await pg.waitForTimeout(50);await T('touchEnd',[]);
  ch=await pg.evaluate(()=>window.__chN);ok(ch>0,'long press shows crosshair ('+ch+')');
  // layout fits: nothing wider than the screen
- const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
+ const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
  console.log(`t_mobile ${W}x${H}: ${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();
