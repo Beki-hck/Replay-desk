@@ -767,6 +767,11 @@ body.m .tk-step{touch-action:pan-y;position:relative}
 body.m .tk-step .mruler{display:block;grid-column:1/-1;height:16px;margin-top:4px;background:repeating-linear-gradient(90deg,var(--line) 0 1.5px,transparent 1.5px 14px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);position:relative}
 body.m .mruler::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--accent);border-radius:2px}
 @media (prefers-reduced-motion:reduce){#mFan b,body.m .mtfw button,body.m #mSwN{transition:none}}
+body.m .mtwrap{position:relative;display:flex}body.m .mtwrap>.mtool{flex:1}
+body.m .mstar{all:unset;box-sizing:border-box;position:absolute;top:0;right:0;width:34px;height:34px;display:grid;place-items:center;color:var(--muted);opacity:.55;cursor:pointer}
+body.m .mstar svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}body.m .mstar.on{color:var(--accent);opacity:1}body.m .mstar.on svg{fill:currentColor}
+body.m .mall{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;width:100%;margin:14px 0 2px;padding:12px 4px;border-top:1px solid var(--line);color:var(--fg);font-weight:700;font-size:13px}
+body.m .mall svg{transition:transform .2s}body.m .mall[aria-expanded=true] svg{transform:rotate(180deg)}body.m .mfavhint{margin:8px 2px 0;color:var(--muted);font-size:12px}
 </style>
 
 <div id="bootSplash" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#E8A317"/><circle cx="37.5" cy="29.5" r="14.5" fill="#0b0e14"/></svg><span></span></div>
@@ -3265,7 +3270,7 @@ function bindTfPicker(p,lg){const c=cfg(p),ds=dsOf(p);
     const el=openPop(tb,"tfpop",list.map(x=>'<div class="tfi'+(x===c.tf?" cur":"")+'"><button class="tfgo" data-go="'+x+'">'+x+'</button><button class="tfstar'+(fv.includes(x)?" on":"")+'" data-star="'+x+'" aria-pressed="'+fv.includes(x)+'" aria-label="'+(fv.includes(x)?"Remove "+x+" from":"Add "+x+" to")+' favorites">'+STAR+"</button></div>").join("")+'<button class="tfgo tfcustom" data-go="__custom">Custom…</button>');
     if(!el)return;el.addEventListener("click",e=>{const g=e.target.closest("[data-go]"),st=e.target.closest("[data-star]");
       if(g){closePop();if(g.dataset.go==="__custom")openCustomTf(p);else setTf(p,g.dataset.go);return}
-      if(st){const x=st.dataset.star,l=favTfs();const i=l.indexOf(x);if(i>=0)l.splice(i,1);else{l.push(x);l.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}st.classList.toggle("on",i<0);st.setAttribute("aria-pressed",String(i<0));save();renderLegends()}})}}
+      if(st){const x=st.dataset.star,l=favTfs();const i=l.indexOf(x);if(i>=0)l.splice(i,1);else{l.push(x);l.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}st.classList.toggle("on",i<0);st.setAttribute("aria-pressed",String(i<0));save();renderLegends();if(isM)mTfWheel()}})}}
 
 // ---- resizable split view ----
 const SPLIT_DEF={x:.5,y:.5,x3:.58};
@@ -3890,7 +3895,7 @@ function setJumpRange(){const ds=activeDs();$("jumpDate").min=fmtDate(ds.times[0
 
 function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.innerHTML='<span><b>New here?</b> 1. Click <b>Select bar</b> (or <b>Random</b>) to pick a start candle · 2. Press <b>Play</b> (Space) · 3. Press <b>B</b> to buy or <b>S</b> to sell. Prices are simulated practice data until you import your own (More → Import).</span><button class="btn sm solid" id="tipOk">Got it</button>';t.hidden=false;$("tipOk").onclick=()=>{G.tipDone=true;t.hidden=true;save()}}
 // ================= persistence =================
-const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl","mLegMin","mIndOff"];
+const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl","mLegMin","mIndOff","mAllTools"];
 let saveT;
 function saveNow(){clearTimeout(saveT);saveT=null;try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}}
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
@@ -5169,13 +5174,18 @@ function mAct(a){
   if(f)f();
 }
 function mTools(){
-  const tile=id=>'<button class="mtool" data-mt="'+id+'" aria-pressed="'+(tool===id)+'">'+ico(id,22)+"<span>"+esc(TOOLDEF[id].n)+"</span></button>";
+  const STAR='<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+  const tile=(id,st)=>{const fv=(G.favs||[]).includes(id);return'<div class="mtwrap"><button class="mtool" data-mt="'+id+'" aria-pressed="'+(tool===id)+'">'+ico(id,22)+"<span>"+esc(TOOLDEF[id].n)+"</span></button>"+(st?'<button class="mstar'+(fv?" on":"")+'" data-mfav="'+id+'" aria-pressed="'+fv+'" aria-label="'+(fv?"Remove "+esc(TOOLDEF[id].n)+" from":"Add "+esc(TOOLDEF[id].n)+" to")+' favorites">'+STAR+"</button>":"")+"</div>"};
   const TOG={magnet:"Magnet",stay:"Keep drawing",lockAll:"Lock all",hideDraw:"Hide all"};
   let h='<div class="mtogs">'+RAILX.filter(x=>TOG[x[0]]).map(([k,,d])=>'<button class="mtog" data-mx="'+k+'" aria-pressed="'+!!G[k]+'">'+MI(d,20)+"<span>"+TOG[k]+"</span></button>").join("")+'<button class="mtog" data-mx="clear">'+MI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',20)+"<span>Remove all</span></button></div>";
   const fav=(G.favs||[]).filter(id=>TOOLDEF[id]);
-  h+="<h6>"+(fav.length?"Favorites":"Pointer")+'</h6><div class="mtgrid">'+tile("cursor")+fav.map(tile).join("")+"</div>";
-  GROUPS.forEach(([g,name,ids])=>{const l=ids.filter(i=>TOOLDEF[i]);if(l.length)h+="<h6>"+esc(name)+'</h6><div class="mtgrid">'+l.map(tile).join("")+"</div>"});
-  mSheet("tools","Drawing tools",h,e=>{const t=e.target.closest("[data-mt]");if(t){mClose();setTool(t.dataset.mt);return}
+  h+="<h6>Favorites</h6>"+'<div class="mtgrid">'+tile("cursor")+fav.map(id=>tile(id,1)).join("")+"</div>"+(fav.length?"":'<p class="mfavhint">Tap the star on any tool below to add it here.</p>');
+  h+='<button class="mall" data-mall aria-expanded="'+!!G.mAllTools+'">All tools<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="mallw"'+(G.mAllTools?"":" hidden")+">";
+  GROUPS.forEach(([g,name,ids])=>{const l=ids.filter(i=>TOOLDEF[i]);if(l.length)h+="<h6>"+esc(name)+'</h6><div class="mtgrid">'+l.map(id=>tile(id,1)).join("")+"</div>"});
+  h+="</div>";
+  const sh=mSheet("tools","Drawing tools",h,e=>{const sf=e.target.closest("[data-mfav]");if(sf){const id=sf.dataset.mfav,i=G.favs.indexOf(id);if(i>=0)G.favs.splice(i,1);else G.favs.push(id);mBuzz(8);save();favUI();railUI();const b=$("msheet").querySelector(".msbody"),y=b?b.scrollTop:0;mTools();const b2=$("msheet").querySelector(".msbody");if(b2)b2.scrollTop=y;return}
+    if(e.target.closest("[data-mall]")){G.mAllTools=!G.mAllTools;save();const b=$("msheet");b.querySelector(".mallw").hidden=!G.mAllTools;b.querySelector("[data-mall]").setAttribute("aria-expanded",String(!!G.mAllTools));return}
+    const t=e.target.closest("[data-mt]");if(t){mClose();setTool(t.dataset.mt);return}
     const x=e.target.closest("[data-mx]");if(!x)return;const b=$("rail").querySelector('[data-x="'+x.dataset.mx+'"]');if(x.dataset.mx==="clear")mClose();if(b)b.click();if(x.dataset.mx!=="clear")x.setAttribute("aria-pressed",String(!!G[x.dataset.mx]))});
 }
 function mSwipe(el,handleSel,close){el.addEventListener("pointerdown",e=>{if(!isM||!e.target.closest(handleSel)||e.target.closest("button,select,input,a"))return;const y0=e.clientY;let dy=0;el.style.transition="none";
@@ -5224,7 +5234,7 @@ function mInit(){
 // ---- phone gestures (Dec 15): timeframe wheel, speed drum, slide-to-size, pencil fan, swipe the replay bar, pull down for the watchlist ----
 const mBuzz=ms=>{try{if(isM&&navigator.vibrate)navigator.vibrate(ms||8)}catch(_){}};
 function mTfWheel(){const h=$("hdrChart"),p=activePane();if(!h||!p)return;const c=cfg(p),ds=dsOf(p);
-  const list=TF_LIST.filter(x=>parseTf(x).sec>=ds.baseSec);if(!list.includes(c.tf)){list.push(c.tf);list.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}
+  const list=favTfs().filter(x=>{const t=parseTf(x);return t&&t.sec>=ds.baseSec});if(!list.includes(c.tf)){list.push(c.tf);list.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}
   let w=h.querySelector(".mtfw");if(!w){w=document.createElement("div");w.className="mtfw";w.setAttribute("aria-label","Timeframe. Swipe sideways to change, tap the middle one for the full list");const tr=h.querySelector(".tfrow");if(tr)tr.after(w);else h.appendChild(w)}
   w.innerHTML=list.map(x=>'<button data-tfw="'+esc(x)+'" aria-pressed="'+(x===c.tf)+'">'+esc(tfShort(x))+"</button>").join("");
   const items=[...w.children],cur=items.find(b=>b.dataset.tfw===c.tf);

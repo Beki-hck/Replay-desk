@@ -54,6 +54,13 @@ const {open}=require('./ph.js');
  // tf wheel: swipe it sideways and the chart follows when it settles
  {const w=await E('(()=>{const r=document.querySelector(".mtfw").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');await T('touchStart',[[w[0]+20,w[1]]]);for(let i=1;i<=5;i++){await T('touchMove',[[w[0]+20+i*9,w[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(1300);
   const tf=await E('cfg(activePane()).tf');ok(tf!=='4h'&&(await pg.textContent('#hdrChart .mtfw button.on'))===await E('tfShort(cfg(activePane()).tf)'),'swiping the wheel changes timeframe to '+tf);await E('setTf(activePane(),"4h")');await pg.waitForTimeout(300)}
+ {await E('G.favTfs=["5m","15m","1h"];setTf(activePane(),"15m")');await pg.waitForTimeout(400);const l=await pg.$$eval('#hdrChart .mtfw button',b=>b.map(x=>x.dataset.tfw).join());ok(l==='5m,15m,1h','wheel shows only favourite timeframes: '+l);
+  await tap('#hdrChart .mtfw button.on');await tap('.tfpop [data-star="4h"]');await pg.waitForTimeout(200);const l2=await pg.$$eval('#hdrChart .mtfw button',b=>b.map(x=>x.dataset.tfw).join());ok(l2==='5m,15m,1h,4h','starring 4h adds it to the wheel: '+l2);
+  await E('closePop();G.favTfs=TF_FAV0.slice();setTf(activePane(),"4h")');await pg.waitForTimeout(300)}
+ {await E('G.favs=["trend","hline"];G.mAllTools=false');await tap('#mDraw');const f=await pg.evaluate(()=>[...document.querySelector('#msheet .mtgrid').querySelectorAll('[data-mt]')].map(x=>x.dataset.mt).join());ok(f==='cursor,trend,hline','tools sheet shows favourites first: '+f);
+  ok(!(await pg.isVisible('#msheet .mallw')),'other tools folded under All tools');await tap('#msheet [data-mall]');ok(await pg.isVisible('#msheet .mallw'),'All tools opens');
+  await tap('#msheet .mallw [data-mfav="fib"]');ok((await E('G.favs.join()'))==='trend,hline,fib','star adds Fib to favourites');ok(await pg.isVisible('#msheet .mtgrid [data-mfav="fib"].on'),'Fib star lit');
+  await tap('#msheet [data-mfav="trend"].on');ok((await E('G.favs.join()'))==='hline,fib','star removes Trend');await tap('#msheet [data-mclose]');await pg.waitForTimeout(200)}
  // replay: random + step + play
  await tap('#randBtn');await pg.waitForTimeout(400);const b0=await E('activePane().b');await tap('#stepBtn');await pg.waitForTimeout(200);ok(await E('activePane().b')!==b0,'step forward works');
  // trade sheet: buy
