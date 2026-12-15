@@ -3288,7 +3288,7 @@ function syDirty(){if(!SY.on)return;clearTimeout(syT);syT=setTimeout(()=>syPush(
 async function syFetch(method,body,q){const r=await fetch((location.protocol==="file:"?"https://nocta-bs7.pages.dev":"")+"/api/sync"+(q||""),{method,cache:"no-store",headers:Object.assign({"x-sync-code":SY.code},body?{"content-type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(r.status===404?"Sync isn't available on this web address.":"Sync failed ("+r.status+")."));return j}
 async function syPush(){if(!SY.on)return;if(syBusy){syDirty();return}const cur=syItems(),now=Date.now(),items=[];
-  for(const k in cur){const h=syHash(cur[k]);if(SY.hv[k]!==h)items.push({k,v:cur[k],t:Math.max(now,(SY.ts[k]||0)+1),h})}
+  for(const k in cur){const h=syHash(cur[k]);if(SY.hv[k]!==h&&cur[k].length<=1400000)items.push({k,v:cur[k],t:Math.max(now,(SY.ts[k]||0)+1),h})}
   if(!items.length)return;syBusy=true;
   try{for(let i=0;i<items.length;i+=40){const part=items.slice(i,i+40);await syFetch("POST",{items:part.map(x=>({k:x.k,v:x.v,t:x.t}))});part.forEach(x=>{SY.hv[x.k]=x.h;SY.ts[x.k]=x.t})}SY.at=Date.now();SY.err=""}
   catch(e){SY.err=e.message;clearTimeout(syT);syT=setTimeout(()=>syPush(),20000)}finally{syBusy=false;sySave();syUI()}}
