@@ -782,6 +782,8 @@ body.m #mFit:not([hidden]){all:unset;display:flex;white-space:nowrap;position:ab
 @keyframes mIn{from{opacity:0;transform:translateY(-4px)}}body.m #mFit:not([hidden]){animation:none}
 body.m .mtog[disabled]{opacity:.35}body.m .mtogs.mact{margin-top:8px}
 body.m .mxrow.mrrow{flex-wrap:wrap;row-gap:10px}body.m .mseg.mrng{flex:1 1 100%;display:grid;grid-template-columns:repeat(8,1fr);max-width:none}body.m .mseg.mrng button{min-width:0;padding-left:0;padding-right:0}
+#syncCard .sycode{font:600 13px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;padding:4px 8px;border-radius:6px;background:var(--raise);user-select:all;word-break:break-all}
+.sydot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:7px;vertical-align:1px}.sydot.bad{background:var(--down)}
 </style>
 
 <div id="bootSplash" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#E8A317"/><circle cx="37.5" cy="29.5" r="14.5" fill="#0b0e14"/></svg><span></span></div>
@@ -3019,7 +3021,7 @@ function openCamMenu(anchor){
 function dataTabHTML(){
   const b=(act,t,s)=>'<button class="mi" data-act="'+act+'"><b>'+t+"</b><small>"+s+"</small></button>";
   return'<div class="card"><h4>Price data</h4>'+b("importPrices","Import price data (CSV)","HistData, Dukascopy, MetaTrader, Binance…")+'<p class="muted" style="margin:0;font-size:12px">You can pick several files at once, like one file per year. Files for the same symbol join into one long history, and it’s saved in this browser for next time. Imported symbols appear in each chart’s symbol menu.</p>'+importedListHTML()+'</div>'+
-   '<div class="card"><h4>Move to another browser or website</h4>'+b("backupAll","Back up my setup","Drawings, sessions, trades, indicators, settings, watchlist and alerts in one file. Not your API key or price files.")+b("restoreAll","Restore from a backup","Replaces this browser's setup with the backup, then reloads")+"</div>"+
+   syncCardHTML()+'<div class="card"><h4>Move to another browser or website</h4>'+b("backupAll","Back up my setup","Drawings, sessions, trades, indicators, settings, watchlist and alerts in one file. Not your API key or price files.")+b("restoreAll","Restore from a backup","Replaces this browser's setup with the backup, then reloads")+"</div>"+
    '<div class="card"><h4>Trades</h4>'+b("importTrades","Import trades","Edge Ledger journal (.json) or a trades CSV")+b("exportTrades","Export trades for Edge Ledger","CSV for Edge Ledger’s platform import")+b("copyTrades","Copy trades as CSV","Paste into a spreadsheet")+"</div>"+
    '<div class="card"><h4>Snapshot</h4>'+b("snapDl","Download chart image","PNG of every chart on screen")+b("snapCopy","Copy chart image","Paste it anywhere")+"</div>";
 }
@@ -3265,6 +3267,65 @@ function sendToLedger(p,d,w){if(/^https?:$/.test(location.protocol)){const u=G.l
   toast(r.dir+" "+r.instrument+" "+r.date+" "+r.time+" UTC · "+r.rr.toFixed(2)+"R"+(r.resultR!=null?" · result "+(r.resultR>0?"+":"")+r.resultR+"R":"")+(ok?". Switch to Edge Ledger to finish it (also copied, so Ctrl+V there works too).":". Copied. Press Ctrl+V in Edge Ledger."))}
 function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long","short","gann","text"].includes(d.type))return genericSettings(d,p);shapeSettings(d,p)}
 function saveTemplate(d){if(typeof saveTemplateUI==="function")return saveTemplateUI(d);toast("Templates are coming in the next update.")}
+
+
+// ================= sync between devices (Cloudflare D1 behind /api/sync) =================
+// Each part of the setup is one item: g:<setting>, d:<symbol's drawings>, l:<live watchlist/charts>. The newest change wins.
+// Things that only make sense on one screen (layout, panel sizes, where bars sit) and the Capital.com login are never sent.
+const SYNC_LS="replaydesk.sync";
+const SYNC_LOCAL=new Set(["active","layout","view","dock","ticketFloat","ticketMin","ticketPos","favPos","floatPos","floatPosD","floatPosM","rbarPos","split","tipDone","setTab","csTab","dashTab","alTab","mLegMin","mAllTools","drawings","panes"]);
+const SY=Object.assign({on:false,code:"",ts:{},hv:{},since:0,at:0,err:""},load(SYNC_LS)||{});
+let syT=0,syBusy=false,syLoop=0;
+function sySave(){try{localStorage.setItem(SYNC_LS,JSON.stringify(SY))}catch(e){}}
+function syHash(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+"."+t.length}
+const syJSON=v=>JSON.stringify(v,(k,x)=>k&&k[0]==="_"||k==="fn"?undefined:x);
+function syItems(){const o={},st=LV.st||{};
+  SAVE_KEYS.forEach(k=>{if(!SYNC_LOCAL.has(k)&&G[k]!==undefined)o["g:"+k]=G[k]});
+  o["g:panes"]=liveOn?st.rpanes:G.panes;o["l:panes"]=liveOn?G.panes:st.panes;o["l:epics"]=st.epics;o["l:names"]=st.names;
+  Object.keys(G.drawings||{}).forEach(ds=>{o["d:"+ds]=G.drawings[ds]});
+  const out={};for(const k in o)if(o[k]!=null)out[k]=syJSON(o[k]);return out}
+function syDirty(){if(!SY.on)return;clearTimeout(syT);syT=setTimeout(()=>syPush(),2500)}
+async function syFetch(method,body,q){const r=await fetch((location.protocol==="file:"?"https://nocta-bs7.pages.dev":"")+"/api/sync"+(q||""),{method,cache:"no-store",headers:Object.assign({"x-sync-code":SY.code},body?{"content-type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(r.status===404?"Sync isn't available on this web address.":"Sync failed ("+r.status+")."));return j}
+async function syPush(){if(!SY.on)return;if(syBusy){syDirty();return}const cur=syItems(),now=Date.now(),items=[];
+  for(const k in cur){const h=syHash(cur[k]);if(SY.hv[k]!==h&&cur[k].length<=1400000)items.push({k,v:cur[k],t:Math.max(now,(SY.ts[k]||0)+1),h})}
+  if(!items.length)return;syBusy=true;
+  try{for(let i=0;i<items.length;i+=40){const part=items.slice(i,i+40);await syFetch("POST",{items:part.map(x=>({k:x.k,v:x.v,t:x.t}))});part.forEach(x=>{SY.hv[x.k]=x.h;SY.ts[x.k]=x.t})}SY.at=Date.now();SY.err=""}
+  catch(e){SY.err=e.message;clearTimeout(syT);syT=setTimeout(()=>syPush(),20000)}finally{syBusy=false;sySave();syUI()}}
+async function syPull(){if(!SY.on||syBusy||draft)return;syBusy=true;const got=[];
+  try{const j=await syFetch("GET",null,"?since="+(SY.since||0));for(const r of j.rows||[]){if(r.s>(SY.since||0))SY.since=r.s;if(r.t<=(SY.ts[r.k]||0))continue;let v;try{v=JSON.parse(r.v)}catch(e){continue}SY.ts[r.k]=r.t;got.push([r.k,v])}
+    SY.at=Date.now();SY.err="";if(got.length)syApply(got)}catch(e){SY.err=e.message}finally{syBusy=false;sySave();syUI()}}
+async function syCycle(){if(!SY.on)return;clearTimeout(syT);await syPush();await syPull()}
+function syApply(list){let panesCh=false,look=false,liveCh=false;
+  list.forEach(([k,v])=>{const ns=k[0],key=k.slice(2);
+    if(ns==="g"){if(key==="panes"){if(liveOn)LV.st.rpanes=v;else{G.panes=v;panesCh=true}}else{G[key]=v;if(/^(cstyle|colors|theme)$/.test(key))look=true}}
+    else if(ns==="d"){G.drawings[key]=Array.isArray(v)?v:[]}
+    else if(ns==="l"){if(key==="panes"){if(liveOn){G.panes=v;panesCh=true}else LV.st.panes=v}else LV.st[key]=v;liveCh=true}});
+  const cur=syItems();list.forEach(([k])=>{if(cur[k]!=null)SY.hv[k]=syHash(cur[k])});
+  if(selected&&!(G.drawings[selected.ds]||[]).includes(selected))selected=null;
+  saveNow();try{localStorage.setItem(LIVE_LS,JSON.stringify(LV.st))}catch(e){}
+  try{if(liveCh)LV.st.epics.forEach(liveReg)}catch(e){}
+  try{if(panesCh){buildPanes();applyDock();renderHdr();if(liveOn)liveConnect()}else panes.forEach(p=>{p.dirty=true;setMarkers(p)});if(look&&G.theme){if(G.theme==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=G.theme}if(look)themeAll();
+    favUI();railUI();renderLegends();ui();watchUI();if(typeof positionFloat==="function")panes.forEach(positionFloat)}catch(e){console.warn("sync apply",e)}}
+function syNewCode(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(16));let c="";r.forEach((b,i)=>{c+=(i&&i%4===0?"-":"")+A[b%A.length]});return c}
+function syStart(){clearInterval(syLoop);if(!SY.on)return;syLoop=setInterval(()=>{if(document.visibilityState==="visible")syCycle()},20000);setTimeout(syCycle,1500)}
+document.addEventListener("visibilitychange",()=>{if(!SY.on)return;if(document.visibilityState==="visible")syCycle();else syPush()});
+async function syAct(a){
+  if(a==="syncNew"){Object.assign(SY,{on:true,code:syNewCode(),ts:{},hv:{},since:0,err:""});sySave();syUI();await syPush();await syPull();syStart();if(!SY.err)toast("Sync is on. Enter the code on your other device.")}
+  else if(a==="syncJoin"){const inp=$("syncCodeIn"),c=(inp&&inp.value||"").trim().toUpperCase().replace(/\s+/g,"");if(c.replace(/-/g,"").length<12)return toast("Paste the full sync code from your other device.");
+    Object.assign(SY,{on:true,code:c,ts:{},hv:{},since:0,err:""});sySave();syUI();await syPull();
+    if(SY.err){SY.on=false;sySave();syUI();return toast(SY.err)}syStart();await syPush();toast("Synced. This device now matches your other one.")}
+  else if(a==="syncNow"){await syCycle();toast(SY.err?SY.err:"Synced.")}
+  else if(a==="syncCopy"){navigator.clipboard.writeText(SY.code).then(()=>toast("Sync code copied.")).catch(()=>toast("Copy is blocked here. Write the code down instead."))}
+  else if(a==="syncOff"){clearInterval(syLoop);clearTimeout(syT);Object.assign(SY,{on:false,code:"",ts:{},hv:{},since:0,err:""});sySave();syUI();toast("Sync is off on this device. Your setup stays here.")}}
+function syncCardHTML(){const b=(act,t,x)=>'<button class="mi" data-act="'+act+'"><b>'+t+"</b><small>"+x+"</small></button>";
+  if(!SY.on)return'<div class="card" id="syncCard"><h4>Sync between devices</h4><p class="muted" style="margin:0;font-size:12px">Keep drawings, indicators, favourites, alerts and settings the same on your phone and computer. Your Capital.com login stays on each device.</p>'+
+    b("syncNew","Start syncing from this device","Makes a private sync code to enter on your other device")+'<div class="inl"><input type="text" id="syncCodeIn" placeholder="Code from your other device" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0"><button class="btn sm" data-act="syncJoin">Join</button></div></div>';
+  const t=SY.at?new Date(SY.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"";
+  return'<div class="card" id="syncCard"><h4>Sync between devices</h4><p style="margin:0;font-size:12.5px"><span class="sydot'+(SY.err?" bad":"")+'"></span>'+(SY.err?esc(SY.err):"On"+(t?" · last synced "+t:""))+'</p>'+
+    '<div class="frow"><span>Sync code</span><code class="sycode">'+esc(SY.code)+'</code></div><p class="muted" style="margin:0;font-size:12px">Anyone with this code can see and change your synced setup. Keep it private.</p>'+
+    b("syncCopy","Copy sync code","To enter on your other device")+b("syncNow","Sync now","Changes also sync by themselves within a few seconds")+b("syncOff","Turn off sync on this device","Your setup stays here; it just stops syncing")+"</div>"}
+function syUI(){const c=$("syncCard");if(c)c.outerHTML=syncCardHTML()}
 
 // ================= Step 2: favorite timeframes, resizable split, multi-select =================
 const TF_FAV0=["1m","3m","5m","15m","30m","1h","4h","1D","1W","1M"];
@@ -3787,6 +3848,7 @@ function importTrades(text,name){
 }
 const BACKUP_KEYS=["replaydesk.v3","replaydesk.live","replaydesk.el","replaydesk.rtpref"];
 function menuAct(a){
+  if(a.startsWith("sync")){syAct(a);return}
   $("dataMenu").hidden=true;$("dataBtn").setAttribute("aria-expanded","false");
   if(a==="importPrices")$("priceFile").click();
   if(a==="backupAll"){save();setTimeout(()=>{const o={app:"nocta",kind:"backup",v:1,at:new Date().toISOString(),ls:{}};BACKUP_KEYS.forEach(k=>{try{const v=localStorage.getItem(k);if(v!=null)o.ls[k]=v}catch(e){}});
@@ -3907,7 +3969,7 @@ function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.inne
 // ================= persistence =================
 const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl","mLegMin","mIndOff","mAllTools","floatPosM"];
 let saveT;
-function saveNow(){clearTimeout(saveT);saveT=null;try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}}
+function saveNow(){clearTimeout(saveT);saveT=null;try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}syDirty()}
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 // closing the tab, the browser or the PC right after a change: write the pending save straight away so nothing is lost
 const flushSave=()=>{if(saveT&&!saveSuppress)saveNow()};addEventListener("pagehide",flushSave);addEventListener("beforeunload",flushSave);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushSave()});
@@ -4419,7 +4481,7 @@ $("aiCalFile").onchange=e=>{const f=e.target.files[0];if(f)aiLoadCal(f);e.target
 const LIVE_LS="replaydesk.live",LIVE_CRED="replaydesk.live.cred";
 const CAP={rest:"https://demo-api-capital.backend-capital.com/api/v1",ws:"wss://api-streaming-capital.backend-capital.com/connect"};
 const LV={st:load(LIVE_LS)||{on:false,epics:["US100","US500","US30"],names:{},panes:null,rpanes:null},cst:"",xst:"",ws:null,status:"off",msg:"",lastTick:0,quotes:{},lastPx:{},pend:new Set(),raf:0,pingT:0,retry:0,loading:{},busy:Promise.resolve()};
-function liveSave(){if(saveSuppress)return;if(liveOn)LV.st.panes=G.panes;try{localStorage.setItem(LIVE_LS,JSON.stringify(LV.st))}catch(e){}}
+function liveSave(){if(saveSuppress)return;if(liveOn)LV.st.panes=G.panes;try{localStorage.setItem(LIVE_LS,JSON.stringify(LV.st))}catch(e){}syDirty()}
 function liveCred(){try{return JSON.parse(localStorage.getItem(LIVE_CRED)||"null")}catch(e){return null}}
 const liveId=e=>"LIVE:"+e;
 function liveReg(epic){const id=liveId(epic);if(!DS[id])registerDs(id,epic,"live",null,()=>[],/US|DE|UK|J225|HK/.test(epic)?20000:1);return id}
@@ -5166,7 +5228,7 @@ function mMore(){
     '<div class="mxrow">'+MI(MICON.cal)+'<span class="ml">Go to date</span><input type="date" id="mJump" aria-label="Go to date" value="'+esc($("jumpDate").value||"")+'"><button class="btn sm solid" data-ma="goto">Go</button></div></div>';
   h+="<h6>Screens</h6><div class=\"mgroup\">"+mRow("tester",MICON.tester,"Strategy tester","Test a rule set on past data")+mRow("panel:ai",(DOCK.find(d=>d[0]==="ai")||[,,MICON.ind])[2],"AI analyst")+"</div>";
   h+="<h6>Data</h6><div class=\"mgroup\">"+mRow("data:importPrices",MICON.up,"Import price data","CSV from Dukascopy, MetaTrader, Binance…")+mRow("data:importTrades",MICON.up,"Import trades","Edge Ledger journal or CSV")+mRow("data:exportTrades",MICON.down,"Export trades for Edge Ledger")+mRow("data:copyTrades",MICON.copy,"Copy trades as CSV")+"</div>";
-  h+="<h6>App</h6><div class=\"mgroup\">"+mRow("panel:settings",MICON.gear,"Settings","Account, risk, data backup")+mRow("liveCfg",MICON.live,"Live connection","Capital.com demo key")+mRow("data:restoreAll",MICON.down,"Restore my setup","Indicators, settings, drawings from a backup file")+mRow("data:backupAll",MICON.up,"Back up my setup","Save a file to move it to another device")+
+  h+="<h6>App</h6><div class=\"mgroup\">"+mRow("panel:settings",MICON.gear,"Settings","Account, risk, data backup")+mRow("syncDev",MICON.globe,"Sync with my computer",SY.on?"On · drawings, indicators and settings":"Keep phone and computer the same")+mRow("liveCfg",MICON.live,"Live connection","Capital.com demo key")+mRow("data:restoreAll",MICON.down,"Restore my setup","Indicators, settings, drawings from a backup file")+mRow("data:backupAll",MICON.up,"Back up my setup","Save a file to move it to another device")+
     (mStandalone()?"":mInstall?mRow("install",MICON.phone,"Install Nocta","Add it to your home screen"):mIOS()?mRow("iosInstall",MICON.phone,"Add to Home Screen","Opens full screen, like an app"):"")+"</div>";
   mSheet("more","Menu",h,e=>{
     if(e.target.closest("[data-mm]"))return mModeClick(e);
@@ -5180,6 +5242,7 @@ function mMore(){
 function mAct(a){
   if(a==="goto"){const v=($("mJump")||{}).value;if(!v)return toast("Pick a date first.");mClose();$("jumpDate").value=v;$("jumpBtn").click();return}
   mClose();
+  if(a==="syncDev"){G.setTab="data";if(G.view!=="chart")setView("chart");openPanel("settings");setTimeout(()=>{const c=$("syncCard");if(c)c.scrollIntoView({block:"center"})},250);return}
   if(a.startsWith("panel:")){if(G.view!=="chart")setView("chart");openPanel(a.slice(6));return}
   if(a.startsWith("data:")){menuAct(a.slice(5));return}
   const f={tester:()=>{mDockClose();setView("test")},ind:()=>$("indBtn").click(),cs:()=>$("gearBtn").click(),snap:()=>openCamMenu($("mDraw")),
@@ -5344,7 +5407,7 @@ syncUI();$("sessionNotes").value=S().notes||"";
 buildPanes();applyDock();setTicketFloat(!!G.ticketFloat);
 panes.forEach(p=>p.chart.timeScale().scrollToRealTime());setJumpRange();
 $("dataNotice").innerHTML=Object.values(DS).some(d=>d.source==="csv")?"Your imported data is in each chart's symbol menu. <b>Sample</b> symbols are simulated prices for practice.":"<b>Sample data:</b> EUR/USD, GBP/USD, XAU/USD and NAS100 are simulated prices for practice. Use Import / export to load real candles.";
-setView(["dash","test"].includes(G.view)?G.view:"chart");ui();requestAnimationFrame(loop);tipUI();liveBoot();mInit();
+setView(["dash","test"].includes(G.view)?G.view:"chart");ui();requestAnimationFrame(loop);tipUI();liveBoot();mInit();syStart();
 
 window.__rd={LV,liveBar,liveEnter,liveExit,liveDialog,rtParseJournal,startTradeReplay,openTradeReplay,rtFiltered,rtExitTime,rtNav,G,S,panes,DS,step,goTo,onSide,placeDraft,execute,setTool,tradesCSV,importTrades,enterSelect,pickReplayStart,setView,rowsFiltered,sizeFor,newOrderGeom,stepTarget};
 }
