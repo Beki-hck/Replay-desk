@@ -35,7 +35,7 @@ const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
    await pg.waitForTimeout(400);await pg.reload();await pg.waitForTimeout(6000);
    t=await tfs();i=await info();ok(i.live&&t.includes('1m')&&t.includes('5m')&&t.includes('1h')&&t.includes('D'),'reload #'+k+' on '+tf+': '+t.join(' ')+' '+JSON.stringify(i))}}
  for(const w of [1500,1100,800,600]){await pg.setViewportSize({width:w,height:800});await pg.waitForTimeout(500);
-   const v=await pg.evaluate(()=>{const r=document.querySelector('.tfrow');if(!r)return null;const b=r.getBoundingClientRect();return{w:b.width,n:[...r.querySelectorAll('.qtf')].filter(x=>x.offsetParent).length}});
+   const v=await pg.evaluate(()=>{const r=document.body.classList.contains('m')?document.querySelector('.mtfw'):document.querySelector('.tfrow');if(!r)return null;const b=r.getBoundingClientRect();return{w:b.width,m:document.body.classList.contains('m'),n:[...r.querySelectorAll('.qtf,button')].filter(x=>x.offsetParent).length}});
    ok(v&&v.w>0,'width '+w+': tf row '+JSON.stringify(v))}
  await pg.setViewportSize({width:1500,height:900});
  // Replay mode
