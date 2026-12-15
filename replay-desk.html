@@ -5,7 +5,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nocta">
 <script>/* installable app files only exist on the website, not in the single-file copy opened from disk */if(/^https?:$/.test(location.protocol)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.appendChild(l)}</script><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'"><link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Roboto+Condensed:wght@500&display=swap" media="print" onload="this.media='all'"><link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 /* Layout: one-screen trading desk — top bar (session, layout, replay) | tool rail | chart grid | dock panel | dock icons | status bar. Dark-first, amber accent. */
 :root{
@@ -691,7 +691,7 @@ body.m .dialog .btn:not(.icon):not([data-ihide]),body.m .dialog select,body.m .d
 body.m .legend{top:4px;left:6px;gap:3px}
 body.m .legend .lrow:first-child{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;font-size:11.5px;max-width:100%}
 body.m .legend .ohlc{overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11px}
-body.m .legend .otb{zoom:.8}.mh{display:none}body.m .mh{display:inline}body.m .plusbtn{width:30px;height:30px;border-radius:15px;font-size:20px;touch-action:none;background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.35)}body.m .plusbtn::after{content:"";position:absolute;inset:-9px}body.m p.mh{display:block}body.m .altabs [data-aladd]{margin-right:10px;width:auto;padding:0 14px;height:36px;border-radius:18px;background:var(--accent);color:var(--on-accent);font-weight:700}body.m .otbq small,body.m .kh,body.m .fitem kbd,body.m .card.help{display:none}body.m .legend .ohlc .chg{margin-left:5px}body.m .legend .ltitle{display:none}.mlegt{display:none}body.m .legend .mlegt{all:unset;display:inline-flex;align-items:center;gap:3px;flex-shrink:0;margin-left:6px;height:22px;padding:0 7px;border-radius:11px;background:var(--hover);color:var(--muted);pointer-events:auto;cursor:pointer;position:relative}body.m .legend .mlegt::after{content:"";position:absolute;inset:-11px -8px}body.m .legend .mlegt b{font:700 11px var(--font-num);color:var(--fg)}body.m .legend.mmin .otb,body.m .legend.mmin .inds,body.m .legend.mnoind .inds{display:none}body.m .ichip.off .iname{text-decoration:none}@media(max-width:340px){body.m .legend .ohlc{font-size:9.6px}body.m .legend .mlegt{margin-left:4px;padding:0 5px}}
+body.m .legend .otb{zoom:.8}.mh{display:none}body.m .mh{display:inline}body.m .plusbtn{width:22px;height:19px;border-radius:4px 0 0 4px;font:800 14px/1 var(--font-num);touch-action:none;background:var(--lc,var(--up));color:#fff;border:0;box-shadow:none;filter:brightness(.82);transition:background .15s,filter .15s,transform .15s}body.m .plusbtn::after{content:"";position:absolute;inset:-13px -4px -13px -16px}body.m .plusbtn.mdrag{background:var(--accent);color:var(--on-accent);filter:none;transform:scale(1.12)}body.m p.mh{display:block}body.m .altabs [data-aladd]{margin-right:10px;width:auto;padding:0 14px;height:36px;border-radius:18px;background:var(--accent);color:var(--on-accent);font-weight:700}body.m .otbq small,body.m .kh,body.m .fitem kbd,body.m .card.help{display:none}body.m .legend .ohlc .chg{margin-left:5px}body.m .legend .ltitle{display:none}.mlegt{display:none}body.m .legend .mlegt{all:unset;display:inline-flex;align-items:center;gap:3px;flex-shrink:0;margin-left:6px;height:22px;padding:0 7px;border-radius:11px;background:var(--hover);color:var(--muted);pointer-events:auto;cursor:pointer;position:relative}body.m .legend .mlegt::after{content:"";position:absolute;inset:-11px -8px}body.m .legend .mlegt b{font:700 11px var(--font-num);color:var(--fg)}body.m .legend.mmin .otb,body.m .legend.mmin .inds,body.m .legend.mnoind .inds{display:none}body.m .ichip.off .iname{text-decoration:none}@media(max-width:340px){body.m .legend .ohlc{font-size:9.6px}body.m .legend .mlegt{margin-left:4px;padding:0 5px}}
 body.m .legend .inds{flex-direction:row;flex-wrap:wrap;gap:3px}
 body.m .ichip{font-size:11.5px;min-height:24px}
 body.m .hchart .qtf{display:none!important}
@@ -735,6 +735,38 @@ body.m #dash,body.m #tester{padding:12px max(12px,env(safe-area-inset-right,0px)
   body.m #msheet:not([hidden]),body.m #dock,body.m .pop{max-height:88dvh}
   body.m #dock{height:88dvh}
 }
+
+/* phone gestures (Dec 15) */
+#mSpeed,#mSwN,#mPull,.mtfw,.tk-step .mruler{display:none}
+body.m .hchart .tfrow{display:none!important}
+body.m .mtfw{position:relative;touch-action:pan-x;display:flex;flex:0 0 auto;width:132px;height:40px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 44px;box-sizing:border-box;-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);overscroll-behavior-x:contain}
+body.m .mtfw::-webkit-scrollbar{display:none}
+body.m .mtfw button{all:unset;flex:none;width:44px;height:40px;display:grid;place-items:center;scroll-snap-align:center;font:600 13px var(--font-ui);color:var(--muted);transition:color .15s,transform .15s}
+body.m .mtfw button.on{color:var(--accent);font-weight:800;transform:scale(1.15)}
+body.m #speedSel{display:none}body.m #mSpeed{display:inline-flex;align-items:center;justify-content:center;min-width:44px;font:700 13px var(--font-num)}
+body.m .pop.mdrumpop h5{margin:0 0 4px;font:800 15px var(--font-ui);text-align:center;text-transform:none;letter-spacing:0;color:var(--fg)}body.m .pop.mdrumpop{position:fixed}body.m .pop.mdrumpop::after{content:"";position:absolute;left:30%;right:30%;bottom:calc(80px + env(safe-area-inset-bottom,0px));height:40px;border-block:1px solid var(--line);pointer-events:none}
+body.m .mdrum{height:200px;overflow-y:auto;scroll-snap-type:y mandatory;padding:80px 0;box-sizing:border-box;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);position:relative}
+body.m .mdrum::-webkit-scrollbar{display:none}
+body.m .mdrum div{height:40px;display:grid;place-items:center;scroll-snap-align:center;font:700 16px var(--font-num);color:var(--muted);transition:color .15s,font-size .15s}
+body.m .mdrum div.on{color:var(--fg);font-size:22px}
+body.m .rbar{position:relative;touch-action:pan-y}
+body.m #mSwN{display:block;position:fixed;left:50%;top:0;transform:translate(-50%,6px);background:var(--accent);color:var(--on-accent);font:800 12px var(--font-num);padding:4px 10px;border-radius:12px;opacity:0;transition:opacity .15s,transform .2s;pointer-events:none;z-index:20}
+body.m #mSwN.on{opacity:1;transform:translate(-50%,0)}
+body.m header.top{touch-action:pan-x}
+body.m #mPull{display:flex;align-items:center;gap:6px;position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 50px);transform:translate(-50%,0);opacity:0;z-index:60;background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:16px;font:700 12.5px var(--font-ui);pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+body.m #mPull.go{color:var(--on-accent);background:var(--accent);border-color:transparent}
+body.m #mDraw{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#mFan{position:fixed;inset:0;z-index:70;pointer-events:none;background:radial-gradient(circle at 34px calc(100% - 120px),rgba(0,0,0,.35),transparent 60%);opacity:0;transition:opacity .18s}
+#mFan.on{opacity:1}
+#mFan b{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--fg);display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.35);transform:translate(0,0) scale(.3);opacity:0;transition:transform .3s cubic-bezier(.2,.9,.3,1.25) var(--d),opacity .2s var(--d),background .1s}
+#mFan.on b{transform:translate(var(--x),var(--y)) scale(1);opacity:1}
+#mFan b.hot{background:var(--accent);color:var(--on-accent);border-color:transparent;transform:translate(var(--x),var(--y)) scale(1.15)}
+#mFan b i{position:absolute;top:52px;white-space:nowrap;font:700 11px var(--font-ui);font-style:normal;color:var(--fg);text-shadow:0 1px 3px rgba(0,0,0,.6);opacity:0;transition:opacity .1s}
+#mFan b.hot i{opacity:1}
+body.m .tk-step{touch-action:pan-y;position:relative}
+body.m .tk-step .mruler{display:block;grid-column:1/-1;height:16px;margin-top:4px;background:repeating-linear-gradient(90deg,var(--line) 0 1.5px,transparent 1.5px 14px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);position:relative}
+body.m .mruler::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--accent);border-radius:2px}
+@media (prefers-reduced-motion:reduce){#mFan b,body.m .mtfw button,body.m #mSwN{transition:none}}
 </style>
 
 <div id="bootSplash" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#E8A317"/><circle cx="37.5" cy="29.5" r="14.5" fill="#0b0e14"/></svg><span></span></div>
@@ -1117,12 +1149,16 @@ function setActive(i){if(G.active===i)return;G.active=i;panes.forEach((p,k)=>p.e
 function isLight(c){const m=/^#([0-9a-f]{6})$/i.exec(c||"");if(!m)return false;const n=parseInt(m[1],16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255>0.6}
 function chartColors(){const C=G.colors,bg=C.bg||css("--panel"),light=isLight(bg),up=C.up||css("--up"),down=C.down||css("--down");return{bg,light,text:light?"#4a5568":"#93a0b4",grid:C.gridColor||(light?"rgba(20,30,50,.07)":hexA(css("--line"),.45)),up,down,wickUp:C.wickUp||up,wickDown:C.wickDown||down,borderUp:C.borderUp||up,borderDown:C.borderDown||down,fg:light?"#111827":"#e8edf4"}}
 function XS(){return({solid:0,dotted:1,dashed:3})[G.cstyle.cross]??3}
+// phone: FX prices show their last decimal (the pipette) small, like a dealing screen, so the price scale is narrower
+const SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+function pxFmt(ds){const dec=ds.dec,mm=Math.pow(10,-dec);if(!isM||!(dec===3||dec===5))return{type:"price",precision:dec,minMove:mm};
+  return{type:"custom",minMove:mm,formatter:v=>{const t=(+v).toFixed(dec);return t.slice(0,-1)+SUPD[+t.slice(-1)]}}}
 function applyTheme(p){
   const c=chartColors(),ln=c.light?"#d5dbe4":css("--line");
   p.el.style.background=c.bg;
-  p.chart.applyOptions({timeScale:{tickMarkMaxCharacterLength:G.cstyle&&G.cstyle.h12?8:6},layout:{background:{type:"solid",color:"rgba(0,0,0,0)"},textColor:c.text,fontSize:+(G.cstyle.font||11)},grid:{vertLines:{visible:G.colors.grid!==false&&G.colors.vgrid!==false,color:c.grid},horzLines:{visible:G.colors.grid!==false&&G.colors.hgrid!==false,color:c.grid}},rightPriceScale:{borderColor:ln},timeScale:{borderColor:ln},crosshair:{vertLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")},horzLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")}}});
+  p.chart.applyOptions({timeScale:{tickMarkMaxCharacterLength:G.cstyle&&G.cstyle.h12?8:6},layout:{background:{type:"solid",color:"rgba(0,0,0,0)"},textColor:c.text,fontSize:isM?Math.min(10,+(G.cstyle.font||11)):+(G.cstyle.font||11),fontFamily:isM?'"Roboto Condensed",'+FN:FN},grid:{vertLines:{visible:G.colors.grid!==false&&G.colors.vgrid!==false,color:c.grid},horzLines:{visible:G.colors.grid!==false&&G.colors.hgrid!==false,color:c.grid}},rightPriceScale:{borderColor:ln},timeScale:{borderColor:ln},crosshair:{vertLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")},horzLine:{style:XS(),color:c.text,labelBackgroundColor:c.light?"#4a5568":css("--hover")}}});
   p.candle.applyOptions({upColor:c.up,downColor:c.down,wickUpColor:c.wickUp,wickDownColor:c.wickDown,borderVisible:!!G.colors.border,borderUpColor:c.borderUp,borderDownColor:c.borderDown,priceLineVisible:G.cstyle.priceLine!==false,priceLineColor:css("--accent")});
-  const ds=dsOf(p);p.candle.applyOptions({priceFormat:{type:"price",precision:ds.dec,minMove:Math.pow(10,-ds.dec)}});
+  const ds=dsOf(p);p.candle.applyOptions({priceFormat:pxFmt(ds)});
   const cs=G.cstyle;p.chart.priceScale("right").applyOptions({invertScale:!!cs.invert,scaleMargins:{top:(+cs.mTop||10)/100,bottom:(+cs.mBot||8)/100}});
   applyCtype(p);wmUpdate(p);p.dirty=true;
 }
@@ -1283,7 +1319,7 @@ function applyCtype(p){const t=ctOf(p),c=chartColors(),ds=dsOf(p),clear="rgba(0,
   if(t==="hollow")p.candle.applyOptions({upColor:clear,borderVisible:true,borderUpColor:c.up,borderDownColor:c.down});
   if(t==="bars"||t==="line"||t==="area"){
     p.candle.applyOptions({upColor:clear,downColor:clear,wickUpColor:clear,wickDownColor:clear,borderVisible:false,priceLineVisible:false,lastValueVisible:false});
-    const o={priceLineVisible:G.cstyle.priceLine!==false,lastValueVisible:true,priceLineStyle:2,priceFormat:{type:"price",precision:ds.dec,minMove:Math.pow(10,-ds.dec)}},ln=css("--accent");
+    const o={priceLineVisible:G.cstyle.priceLine!==false,lastValueVisible:true,priceLineStyle:2,priceFormat:pxFmt(ds)},ln=css("--accent");
     p.alt=t==="bars"?p.chart.addSeries(LC.BarSeries,Object.assign(o,{upColor:c.up,downColor:c.down,thinBars:false}))
       :t==="line"?p.chart.addSeries(LC.LineSeries,Object.assign(o,{color:ln,lineWidth:2}))
       :p.chart.addSeries(LC.AreaSeries,Object.assign(o,{lineColor:ln,topColor:hexA(ln,.32),bottomColor:hexA(ln,.02),lineWidth:2}));
@@ -3113,14 +3149,15 @@ function bindPlus(p){const el=p.chartEl;if(el._plus)return;const b=document.crea
   // phone: a fixed + lives on the price axis next to the last price; tap it, or drag it up/down to the exact price, then pick alert / order / line
   const mPos=()=>{if(!isM){if(b._m){b._m=0;b.classList.remove("maxis");b.hidden=true}return}b._m=1;b.classList.add("maxis");if(b._drag||b._hold||curPop)return;
     if(G.view!=="chart"||!p.view.length||!p.pw){b.hidden=true;return}let y=null;try{y=p.candle.priceToCoordinate(p.view[p.view.length-1].close)}catch(_){}
-    if(y==null||!isFinite(y))y=p.ph/2;y=clamp(y+26,18,p.ph-18);b.hidden=false;b._y=y;b.style.top=(y-15)+"px";b.style.left=(p.pw+Math.max(0,(el.clientWidth-p.pw-30)/2))+"px"};
+    if(y==null||!isFinite(y))y=p.ph/2;y=clamp(y,10,p.ph-10);const lb=p.view[p.view.length-1],cc=chartColors(),hh=Math.round(+(G.cstyle.font||11)*(isM?.92:1))+8;
+    b.hidden=false;b._y=y;b.style.height=hh+"px";b.style.top=(y-hh/2)+"px";b.style.left=(p.pw-22)+"px";let lc=lb.close>=lb.open?cc.up:cc.down;try{const s2=p.alt||p.candle,o=s2.options();if(p.alt)lc=o.color||o.lineColor||o.upColor||lc;if(o.priceLineColor)lc=o.priceLineColor}catch(_){}b.style.setProperty("--lc",lc)};
   setInterval(mPos,500);
   b.addEventListener("pointerdown",e=>{if(!isM)return;e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(_){}b._drag={y0:e.clientY,top:b._y,moved:false}});
   b.addEventListener("pointermove",e=>{const d=b._drag;if(!d||!isM)return;e.stopPropagation();const dy=e.clientY-d.y0;if(Math.abs(dy)>5)d.moved=true;if(!d.moved)return;
-    const y=clamp(d.top+dy,6,p.ph-6);b._y=y;b.style.top=(y-15)+"px";b.style.left=(p.pw-40)+"px";// step off the axis so its price label shows
+    const y=clamp(d.top+dy,6,p.ph-6);b._y=y;b.style.top=(y-b.offsetHeight/2)+"px";b.classList.add("mdrag");if(!d.snap)d.snap=0;
     try{const pr=pOf(p,y);if(pr!=null&&p.view.length)p.chart.setCrosshairPosition(pr,p.view[p.view.length-1].time,p.candle)}catch(_){}},true);
-  const mUp=e=>{const d=b._drag;if(!d||!isM)return;e.stopPropagation();b._drag=null;try{p.chart.clearCrosshairPosition()}catch(_){}const y=b._y;b._hold=1;b._skip=Date.now();setTimeout(()=>{b._hold=0;b._menu(y)},90)};// after the tap's own click, so an opening sheet can't swallow it
-  b.addEventListener("pointerup",mUp);b.addEventListener("pointercancel",()=>{b._drag=null;try{p.chart.clearCrosshairPosition()}catch(_){}});
+  const mUp=e=>{const d=b._drag;if(!d||!isM)return;e.stopPropagation();b._drag=null;b.classList.remove("mdrag");try{p.chart.clearCrosshairPosition()}catch(_){}const y=b._y;b._hold=1;b._skip=Date.now();setTimeout(()=>{b._hold=0;b._menu(y)},90)};// after the tap's own click, so an opening sheet can't swallow it
+  b.addEventListener("pointerup",mUp);b.addEventListener("pointercancel",()=>{b._drag=null;b.classList.remove("mdrag");try{p.chart.clearCrosshairPosition()}catch(_){}});
   // over the + the chart no longer sees the mouse: keep the crosshair line and price label at the + so you can see the exact price
   b.addEventListener("pointermove",()=>{try{const pr=pOf(p,b._y);if(pr==null||!p.view.length)return;const lg=p.chart.timeScale().coordinateToLogical(p.pw-14),ix=clamp(Math.round(lg??(p.view.length-1)),0,p.view.length-1);p.chart.setCrosshairPosition(pr,p.view[ix].time,p.candle)}catch(_){}});
   b.addEventListener("click",e=>{e.stopPropagation();if(isM&&Date.now()-(b._skip||0)<600)return;b._menu()});
@@ -5146,7 +5183,7 @@ function mSwipe(el,handleSel,close){el.addEventListener("pointerdown",e=>{if(!is
   addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)})}
 function mApply(){const on=MQ.matches;if(on===isM&&document.body.classList.contains("m")===on)return;isM=on;document.body.classList.toggle("m",on);
   if(on){closePop();if(G.dock.open)mDockClose();if(G.ticketFloat)setTicketFloat(false);$("flyout").hidden=true}else{mClose()}
-  panes.forEach(p=>{p.dirty=true});mPanes();favUI();tipUI();renderHdr();renderLegends();mSync();dispatchEvent(new Event("resize"))}
+  panes.forEach(p=>{p.dirty=true;try{applyTheme(p)}catch(_){}});mPanes();favUI();tipUI();renderHdr();renderLegends();mSync();dispatchEvent(new Event("resize"))}
 // TradingView on a phone: the crosshair goes away when the finger lifts; a button brings you back to the newest bar
 function mPanes(){panes.forEach(p=>{try{p.chart.applyOptions({trackingMode:{exitMode:isM?0:1}})}catch(_){}if(!p._mLat){p._mLat=1;p.chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{if(p===activePane())mLatestUI()})}});mLatestUI()}
 function mLatestUI(){const b=$("mLatest"),p=activePane();if(!b||!p)return;let far=false;try{far=isM&&G.view==="chart"&&p.chart.timeScale().scrollPosition()<-2}catch(_){}if(b.hidden===far)b.hidden=!far}
@@ -5170,17 +5207,78 @@ function mInit(){
   mSwipe(s,".mshead",mClose);mSwipe($("dock"),".dockHead",mDockClose);
   // keep the phone bars in step with the desktop code paths
   {const a=applyDock;applyDock=function(){a();mSync()};const v=setView;setView=function(x){v(x);mSync()};const t=setTool;setTool=function(x){t(x);mSync()};
-   const rh=renderHdr;renderHdr=function(){rh();if(!isM)return;const c=cfg(activePane()),tb=document.querySelector("#hdrChart .tfbtn");if(tb&&c){tb.innerHTML=esc(tfShort(c.tf))+'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';tb.setAttribute("aria-label","Timeframe "+c.tf+". Tap for all timeframes")}const r=document.querySelector("#hdrChart .tfrow"),on=r&&r.querySelector(".qtf.on");if(on){const x=on.offsetLeft-r.offsetLeft;if(x<r.scrollLeft||x+on.offsetWidth>r.scrollLeft+r.clientWidth-34)r.scrollLeft=Math.max(0,x-(r.clientWidth-34-on.offsetWidth)/2)}};
+   const rh=renderHdr;renderHdr=function(){rh();if(!isM)return;mTfWheel();const c=cfg(activePane()),tb=document.querySelector("#hdrChart .tfbtn");if(tb&&c){tb.innerHTML=esc(tfShort(c.tf))+'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';tb.setAttribute("aria-label","Timeframe "+c.tf+". Tap for all timeframes")}const r=document.querySelector("#hdrChart .tfrow"),on=r&&r.querySelector(".qtf.on");if(on){const x=on.offsetLeft-r.offsetLeft;if(x<r.scrollLeft||x+on.offsetWidth>r.scrollLeft+r.clientWidth-34)r.scrollLeft=Math.max(0,x-(r.clientWidth-34-on.offsetWidth)/2)}};
    const bp=buildPanes;buildPanes=function(){bp();mPanes()};
    const rl=renderLegends;renderLegends=function(){rl();if(isM&&mChip)panes.forEach(p=>{const ch=p.el.querySelectorAll(".legend .ichip")[mChip.k];if(p.i===mChip.p&&ch)ch.classList.add("mopen")})};
    const os=onSide;onSide=function(x){os(x);if(isM&&draft){mDockClose();toast("Drag the lines to adjust, then tap Place.")}};
    const c=liveChip;liveChip=function(){c();mSync()};const m=liveModeUI;liveModeUI=function(){m();mSync()};
    const tu=tipUI;tipUI=function(){tu();const t=$("tipStrip");if(isM&&!G.tipDone&&t&&!t.hidden){const sp=t.querySelector("span");if(sp)sp.innerHTML="<b>New here?</b> Tap <b>Random</b> or <b>Select bar</b> to pick a start candle, press <b>Play</b>, then open <b>Trade</b> to buy or sell."}}}
+  mGest();mSizeSlide();
+  // the price scale is measured with the condensed face once it has loaded
+  try{document.fonts.load('500 10px "Roboto Condensed"').then(()=>{if(!isM)return;panes.forEach(p=>{try{p.chart.applyOptions({layout:{fontSize:9.99}})}catch(_){}});setTimeout(()=>panes.forEach(p=>{try{applyTheme(p)}catch(_){}}),60)})/* a size change makes the chart measure its labels again */}catch(_){}
   MQ.addEventListener("change",mApply);mApply();mSync();
   {const bs=$("bootSplash");if(bs){requestAnimationFrame(()=>bs.classList.add("out"));setTimeout(()=>bs.remove(),350)}}
   // installable app: the service worker keeps a copy of the page for when there is no connection
   if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!navigator.webdriver)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
+// ---- phone gestures (Dec 15): timeframe wheel, speed drum, slide-to-size, pencil fan, swipe the replay bar, pull down for the watchlist ----
+const mBuzz=ms=>{try{if(isM&&navigator.vibrate)navigator.vibrate(ms||8)}catch(_){}};
+function mTfWheel(){const h=$("hdrChart"),p=activePane();if(!h||!p)return;const c=cfg(p),ds=dsOf(p);
+  const list=TF_LIST.filter(x=>parseTf(x).sec>=ds.baseSec);if(!list.includes(c.tf)){list.push(c.tf);list.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}
+  let w=h.querySelector(".mtfw");if(!w){w=document.createElement("div");w.className="mtfw";w.setAttribute("aria-label","Timeframe. Swipe sideways to change, tap the middle one for the full list");const tr=h.querySelector(".tfrow");if(tr)tr.after(w);else h.appendChild(w)}
+  w.innerHTML=list.map(x=>'<button data-tfw="'+esc(x)+'" aria-pressed="'+(x===c.tf)+'">'+esc(tfShort(x))+"</button>").join("");
+  const items=[...w.children],cur=items.find(b=>b.dataset.tfw===c.tf);
+  const center=()=>{const m=w.scrollLeft+w.clientWidth/2;let best=items[0],bd=1e9;items.forEach(b=>{const d=Math.abs(b.offsetLeft+b.offsetWidth/2-m);if(d<bd){bd=d;best=b}});return best};
+  const mark=()=>{const b=center();items.forEach(x=>x.classList.toggle("on",x===b));if(b!==w._last){if(w._last&&!w._busy)mBuzz(5);w._last=b}};
+  w._busy=true;if(cur)w.scrollLeft=cur.offsetLeft+cur.offsetWidth/2-w.clientWidth/2;w._last=cur;mark();setTimeout(()=>{w._busy=false},120);
+  w.onscroll=()=>{mark();if(w._busy)return;clearTimeout(w._t);w._t=setTimeout(()=>{const b=center(),q=activePane();if(b&&q&&b.dataset.tfw!==cfg(q).tf)setTf(q,b.dataset.tfw)},230)};
+  w.onclick=e=>{const b=e.target.closest("[data-tfw]");if(!b)return;if(b.classList.contains("on")){const tb=h.querySelector(".tfbtn");if(tb)tb.click();return}w.scrollTo({left:b.offsetLeft+b.offsetWidth/2-w.clientWidth/2,behavior:"smooth"})}}
+function mSpeedUI(){const s=$("speedSel"),b=$("mSpeed");if(s&&b&&s.selectedIndex>=0)b.textContent=s.options[s.selectedIndex].text}
+function mSpeedDrum(){const s=$("speedSel"),b=$("mSpeed");if(!s||!b)return;const opts=[...s.options];
+  const el=openPop(b,"mdrumpop",'<h5>Replay speed</h5><div class="mdrum">'+opts.map(o=>'<div data-v="'+esc(o.value)+'">'+esc(o.text)+"</div>").join("")+"</div>");if(!el)return;
+  const d=el.querySelector(".mdrum"),it=[...d.children],H=40,idx=()=>Math.max(0,Math.min(it.length-1,Math.round(d.scrollTop/H)));
+  const mark=()=>{const i=idx();it.forEach((x,k)=>x.classList.toggle("on",k===i));if(i!==d._i){if(d._i!=null&&!d._busy)mBuzz(5);d._i=i}};
+  d._busy=true;d.scrollTop=Math.max(0,s.selectedIndex)*H;d._i=s.selectedIndex;mark();setTimeout(()=>{d._busy=false},120);
+  d.onscroll=()=>{mark();clearTimeout(d._t);d._t=setTimeout(()=>{const v=it[idx()].dataset.v;if(s.value!==v){s.value=v;s.dispatchEvent(new Event("change"));mSpeedUI()}},200)};
+  d.onclick=e=>{const x=e.target.closest("[data-v]");if(!x)return;const k=it.indexOf(x);if(k===idx()){closePop();return}d.scrollTo({top:k*H,behavior:"smooth"})}}
+// a horizontal slide on el calls onStep(+1/-1) every `notch` px; taps still reach the buttons underneath
+function mSlide(el,notch,onStep,onMove,onEnd){let st=null;
+  el.addEventListener("pointerdown",e=>{if(!isM||e.pointerType!=="touch")return;st={x:e.clientX,y:e.clientY,n:0,on:false,id:e.pointerId}},true);
+  el.addEventListener("pointermove",e=>{if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
+    if(!st.on){if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.3){if(Math.abs(dy)>14)st=null;return}st.on=true;st.x=e.clientX;try{el.setPointerCapture(e.pointerId)}catch(_){}if(document.activeElement&&el.contains(document.activeElement))document.activeElement.blur()}
+    e.preventDefault();const d=e.clientX-st.x,n=Math.trunc(d/notch);while(st.n<n){st.n++;onStep(1)}while(st.n>n){st.n--;onStep(-1)}if(onMove)onMove(d,st.n)},true);
+  const end=()=>{if(st&&st.on){el._noClick=Date.now();if(onEnd)onEnd(st.n)}st=null};el.addEventListener("pointerup",end,true);el.addEventListener("pointercancel",end,true);
+  el.addEventListener("click",e=>{if(Date.now()-(el._noClick||0)<350){e.stopPropagation();e.preventDefault()}},true)}
+function mGest(){
+  // replay speed: a button that opens the drum (the select stays for the computer)
+  const sp=$("speedSel");if(sp&&!$("mSpeed")){sp.insertAdjacentHTML("afterend",'<button class="btn" id="mSpeed" aria-label="Replay speed"></button>');$("mSpeed").onclick=mSpeedDrum;sp.addEventListener("change",mSpeedUI);mSpeedUI()}
+  // swipe the replay strip: one candle per notch, a small counter shows how far
+  const rb=$("rbar");if(rb){rb.insertAdjacentHTML("beforeend",'<span id="mSwN" aria-hidden="true"></span>');const n=$("mSwN");
+    mSlide(rb,26,d=>{if(liveOn)return;if(playing)pause();d>0?step():stepBack();mBuzz(4)},(dx,k)=>{const r=rb.getBoundingClientRect();n.style.top=(r.top-34)+"px";n.textContent=(k>0?"+":k<0?"−":"")+Math.abs(k)+" bar"+(Math.abs(k)===1?"":"s");n.className=k?"on":""},()=>{setTimeout(()=>{n.className=""},500)})}
+  // pull the top bar down to open the watchlist
+  const top=document.querySelector("header.top");if(top){document.body.insertAdjacentHTML("beforeend",'<div id="mPull" aria-hidden="true">'+MI(MICON.watch,16)+"<span>Watchlist</span></div>");const pl=$("mPull");let st=null;
+    top.addEventListener("pointerdown",e=>{if(!isM||e.pointerType!=="touch"||G.view!=="chart")return;st={x:e.clientX,y:e.clientY,on:false}});
+    top.addEventListener("pointermove",e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.on){if(dy<12||Math.abs(dx)>dy){if(Math.abs(dx)>14)st=null;return}st.on=true}
+      const k=Math.min(1,dy/90);pl.style.opacity=k;pl.style.transform="translate(-50%,"+(Math.min(dy,110)*.6)+"px) scale("+(0.85+k*.15)+")";pl.classList.toggle("go",k>=1);if(k>=1&&!st.b){st.b=1;mBuzz(10)}});
+    const end=()=>{if(st&&st.on){top._noClick=Date.now();pl.style.opacity=0;pl.style.transform="";if(pl.classList.contains("go")){pl.classList.remove("go");if(!(G.dock.open&&G.dock.panel==="watch"))mNav("watch")}}st=null};
+    top.addEventListener("pointerup",end);top.addEventListener("pointercancel",end);top.addEventListener("click",e=>{if(Date.now()-(top._noClick||0)<350){e.stopPropagation();e.preventDefault()}},true)}
+  // pencil: press and hold fans out your favourite tools; slide onto one and let go. A tap still opens the full list.
+  const fab=$("mDraw");if(fab){let st=null,fan=null;
+    const pick=()=>{const f=(G.favs||[]).filter(t=>TOOLDEF[t]).slice(0,5);return f.length>=3?f:["trend","hline","fib","long","rect"].filter(t=>TOOLDEF[t])};
+    const open=()=>{const r=fab.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,ts=pick();fan=document.createElement("div");fan.id="mFan";
+      fan.innerHTML=ts.map((t,i)=>{const a=ts.length>1?i/(ts.length-1)*Math.PI/2:0,R=104;return'<b data-t="'+t+'" style="left:'+cx+'px;top:'+cy+'px;--x:'+(Math.sin(a)*R).toFixed(1)+'px;--y:'+(-Math.cos(a)*R).toFixed(1)+'px;--d:'+(i*25)+'ms">'+ico(t,19)+"<i>"+esc(TOOLDEF[t].n)+"</i></b>"}).join("");
+      document.body.appendChild(fan);requestAnimationFrame(()=>fan.classList.add("on"));mBuzz(12)};
+    const close=()=>{if(fan){const f=fan;fan=null;f.classList.remove("on");setTimeout(()=>f.remove(),220)}};
+    fab.addEventListener("pointerdown",e=>{if(!isM||e.pointerType!=="touch")return;st={hot:null};try{fab.setPointerCapture(e.pointerId)}catch(_){}st.t=setTimeout(()=>{if(st)open()},280)});
+    fab.addEventListener("pointermove",e=>{if(!st||!fan)return;let hot=null;fan.querySelectorAll("b").forEach(b=>{const r=b.getBoundingClientRect(),d=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2),on=d<34;b.classList.toggle("hot",on);if(on)hot=b.dataset.t});if(hot&&hot!==st.hot)mBuzz(5);st.hot=hot});
+    const up=()=>{if(!st)return;clearTimeout(st.t);if(fan){fab._noClick=Date.now();const t=st.hot;close();if(t){mClose();setTool(t)}}st=null};
+    fab.addEventListener("pointerup",up);fab.addEventListener("pointercancel",()=>{if(st)clearTimeout(st.t);st=null;close()});
+    fab.addEventListener("click",e=>{if(Date.now()-(fab._noClick||0)<400){e.stopImmediatePropagation();e.preventDefault()}},true);
+    fab.addEventListener("contextmenu",e=>e.preventDefault())}
+}
+// slide on the size in the Trade sheet: each notch is one press of + or −; a ruler moves with your finger
+function mSizeSlide(){const w=$("lotsIn");if(!w||w._mss)return;w._mss=1;const box=w.closest(".tk-step");if(!box)return;box.insertAdjacentHTML("beforeend",'<div class="mruler" aria-hidden="true"></div>');const ru=box.querySelector(".mruler");
+  mSlide(box,14,d=>{const b=$(d>0?"volUp":"volDn");if(b&&!b.disabled){b.click();mBuzz(4)}},dx=>{ru.style.backgroundPositionX=dx+"px"})}
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();mInstall=e});
 function boot2(){setTimeout(warmAgg,2500);
 const st0=load(LS);

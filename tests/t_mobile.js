@@ -50,7 +50,10 @@ const {open}=require('./ph.js');
  const p0=await E('selected.p1.p');await pg.waitForTimeout(500);await drag(cx-30,box.y+hy+4,cx-30,box.y+hy-2*U);const p1=await E('selected.p1.p');ok(p1>p0,'drag moves the line up '+p0+'->'+p1);
 
  // tf sheet
- await tap('#hdrChart .tfbtn');ok(await pg.isVisible('.tfpop'),'tf sheet');await tap('.tfpop [data-go="4h"]');ok(await E('cfg(activePane()).tf')==='4h','tf sheet picks 4h');ok(/4h/.test(await pg.textContent('#hdrChart .tfbtn')),'top bar shows the timeframe');
+ await tap('#hdrChart .mtfw button.on');ok(await pg.isVisible('.tfpop'),'tf sheet from the wheel');await tap('.tfpop [data-go="4h"]');ok(await E('cfg(activePane()).tf')==='4h','tf sheet picks 4h');await pg.waitForTimeout(300);ok((await pg.textContent('#hdrChart .mtfw button.on'))==='4h','wheel shows the timeframe');
+ // tf wheel: swipe it sideways and the chart follows when it settles
+ {const w=await E('(()=>{const r=document.querySelector(".mtfw").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');await T('touchStart',[[w[0]+20,w[1]]]);for(let i=1;i<=5;i++){await T('touchMove',[[w[0]+20+i*9,w[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(1300);
+  const tf=await E('cfg(activePane()).tf');ok(tf!=='4h'&&(await pg.textContent('#hdrChart .mtfw button.on'))===await E('tfShort(cfg(activePane()).tf)'),'swiping the wheel changes timeframe to '+tf);await E('setTf(activePane(),"4h")');await pg.waitForTimeout(300)}
  // replay: random + step + play
  await tap('#randBtn');await pg.waitForTimeout(400);const b0=await E('activePane().b');await tap('#stepBtn');await pg.waitForTimeout(200);ok(await E('activePane().b')!==b0,'step forward works');
  // trade sheet: buy
@@ -88,12 +91,28 @@ const {open}=require('./ph.js');
   await E('document.querySelector(\'[data-mshow="inds"]\').click()');await pg.waitForTimeout(150);ok((await vis('.inds'))&&(await vis('.otb'))===hasOtb,'all back on');await E('mClose()');await pg.waitForTimeout(400)}
  // alerts: fixed + on the price axis; tap -> menu at last price; drag -> menu at the dragged price -> Add alert opens the dialog
  {await pg.waitForTimeout(700);const PV='(()=>{const b=activePane().chartEl._plus;if(!b||b.hidden)return null;const r=b.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.width,r.right<=innerWidth]})()';
-  const v=await E(PV);ok(v&&v[2]>=28&&v[3],'+ sits on the price axis '+v);
+  const v=await E(PV);ok(v&&v[2]>=20&&v[3],'+ sits at the price scale '+v);
   if(v){await tapAt(v[0],v[1]);await pg.waitForTimeout(400);ok(await pg.evaluate(()=>!!document.querySelector('.pop [data-cm="alert"]')),'tap + opens price menu');await E('closePop()');await pg.waitForTimeout(300);
    const before=await E('activePane().chartEl._plus._y');await T('touchStart',[[v[0],v[1]]]);for(let i=1;i<=8;i++){await T('touchMove',[[v[0],v[1]-i*12]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(400);
    const txt=await pg.evaluate(()=>{const m=document.querySelector('.pop [data-cm="alert"]');return m&&m.innerText});const pr=await E('pOf(activePane(),'+(before-96)+')');const got=txt&&parseFloat(txt.match(/at ([\d.]+)/)[1]);
    const tick=await E('(()=>{const p=activePane();return Math.abs(pOf(p,10)-pOf(p,11))})()');ok(got&&Math.abs(got-pr)<=tick*3,'drag + picks the dragged price '+pr+' / '+txt);
    if(txt){await pg.evaluate(()=>document.querySelector('.pop [data-cm="alert"]').click());await pg.waitForTimeout(400);ok(await pg.evaluate(()=>/Create alert/.test(document.body.innerText)),'Add alert opens dialog');await E('closeModal()');await pg.waitForTimeout(300)}}}
+ // slim scale + joined +: the + sits right against the scale, at the price label
+ {const g=await E('(()=>{const p=activePane(),b=p.chartEl._plus,r=b.getBoundingClientRect(),c=p.chartEl.getBoundingClientRect();return[Math.round(r.right-c.left-p.pw),Math.round(r.top+r.height/2-c.top-p.candle.priceToCoordinate(p.view[p.view.length-1].close)),p.chart.priceScale("right").width()]})()');ok(Math.abs(g[0])<=1&&Math.abs(g[1])<=2&&g[2]<=62,'+ joined to the price label '+g)}
+ // replay speed drum
+ if(await pg.isVisible('#mSpeed')){await tap('#mSpeed');await pg.waitForTimeout(400);ok(await pg.isVisible('.mdrum'),'speed drum opens');await E('(()=>{const d=document.querySelector(".mdrum");d.scrollTop=40*5})()');await pg.waitForTimeout(700);ok(await E('$("speedSel").selectedIndex')===5&&(await pg.textContent('#mSpeed'))===await E('$("speedSel").options[5].text'),'drum sets speed');await E('closePop()');await pg.waitForTimeout(300)}
+ // swipe the replay strip: steps candles
+ if(await pg.isVisible('#rbar')){const r=await E('(()=>{const r=$("rbar").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()'),t0=await E('S().T');await T('touchStart',[[r[0]-60,r[1]]]);for(let i=1;i<=8;i++){await T('touchMove',[[r[0]-60+i*12,r[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(300);ok(await E('S().T')>t0,'swiping the replay bar steps forward');
+  const t1=await E('S().T');await T('touchStart',[[r[0]+60,r[1]]]);for(let i=1;i<=8;i++){await T('touchMove',[[r[0]+60-i*12,r[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(300);ok(await E('S().T')<t1,'swiping back steps back')}
+ // pencil fan: hold, slide onto a tool, let go
+ {const f=await E('(()=>{const r=$("mDraw").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');await T('touchStart',[[f[0],f[1]]]);await pg.waitForTimeout(500);ok(await E('!!document.querySelector("#mFan b")'),'holding the pencil fans out tools');
+  const fb=await E('(()=>{const b=document.querySelector("#mFan b:nth-child(2)"),r=b.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,b.dataset.t]})()');await T('touchMove',[[(f[0]+fb[0])/2,(f[1]+fb[1])/2]]);await pg.waitForTimeout(50);await T('touchMove',[[fb[0],fb[1]]]);await pg.waitForTimeout(100);await T('touchEnd',[]);await pg.waitForTimeout(400);
+  ok(await E('tool')===fb[2]&&!(await E('mSheetK==="tools"')),'fan picks '+fb[2]);await E('setTool("cursor")');await pg.waitForTimeout(200)}
+ // pull the top bar down: watchlist opens
+ {await T('touchStart',[[60,20]]);for(let i=1;i<=10;i++){await T('touchMove',[[60,20+i*12]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(500);ok(await E('G.dock.open&&G.dock.panel==="watch"'),'pull down opens the watchlist');await E('mDockClose()');await pg.waitForTimeout(400)}
+ // slide on the size in the Trade sheet
+ if(await E('!liveOn')){await E('mNav("trade")');await pg.waitForTimeout(500);await E('(()=>{const r=$("riskOn");if(r.checked)r.click()})()');await pg.waitForTimeout(200);const l0=+await E('$("lotsIn").value'),lb=await E('(()=>{const r=$("lotsIn").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');
+  await T('touchStart',[[lb[0],lb[1]]]);for(let i=1;i<=8;i++){await T('touchMove',[[lb[0]+i*8,lb[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(300);ok(+await E('$("lotsIn").value')>l0,'sliding the size raises it');await E('mDockClose()');await pg.waitForTimeout(400)}
  // layout fits: nothing wider than the screen
  const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
