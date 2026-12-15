@@ -713,8 +713,8 @@ body.m.dash #hdrChart,body.m.dash #mMode{display:none!important}
 body.m.dash #mTitle{display:block;flex:1;padding:0 8px;font-size:16px;font-weight:800;line-height:40px}
 body.m #ticket .sides.big{position:sticky;bottom:0;z-index:2;background:var(--panel);margin:0 -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line)}
 body.m #tester :is(h4,.inl){flex-wrap:wrap;row-gap:6px}
-body.m .floatbar{top:auto!important;bottom:34px!important;left:64px!important;right:auto!important;transform:none!important;max-width:calc(100% - 72px);overflow-x:auto;scrollbar-width:none}
-body.m .floatbar .fgrip,body.m .floatbar [data-grip],body.m .floatbar [data-a=w],body.m .floatbar [data-a=dash]{display:none!important}
+body.m .floatbar{top:auto!important;bottom:var(--fby,34px)!important;left:var(--fbx,64px)!important;right:auto!important;transform:none!important;max-width:calc(100% - 72px);overflow-x:auto;scrollbar-width:none}
+body.m .floatbar .fgrip{width:26px;height:36px;margin:0;flex:none}body.m .floatbar.drag{box-shadow:0 10px 28px rgba(0,0,0,.45)}
 body.m .cstabs button{white-space:nowrap;flex:none}
 body.m .indlist,body.m .indlist.mine{grid-template-columns:minmax(0,1fr);gap:6px}body.m .indlist .mrow>button[data-k]{padding:12px 44px 12px 14px;min-height:56px}body.m .indlist .mrow>[data-ihide]{top:50%;right:6px;transform:translateY(-50%);width:36px;height:36px;padding:0;border:0;background:transparent}
 body.m .floatbar .btn,body.m .floatbar button{min-width:36px;min-height:36px}
@@ -767,6 +767,21 @@ body.m .tk-step{touch-action:pan-y;position:relative}
 body.m .tk-step .mruler{display:block;grid-column:1/-1;height:16px;margin-top:4px;background:repeating-linear-gradient(90deg,var(--line) 0 1.5px,transparent 1.5px 14px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);position:relative}
 body.m .mruler::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--accent);border-radius:2px}
 @media (prefers-reduced-motion:reduce){#mFan b,body.m .mtfw button,body.m #mSwN{transition:none}}
+body.m .mtwrap{position:relative;display:flex}body.m .mtwrap>.mtool{flex:1}
+body.m .mstar{all:unset;box-sizing:border-box;position:absolute;top:0;right:0;width:34px;height:34px;display:grid;place-items:center;color:var(--muted);opacity:.55;cursor:pointer}
+body.m .mstar svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}body.m .mstar.on{color:var(--accent);opacity:1}body.m .mstar.on svg{fill:currentColor}
+body.m .mall{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;width:100%;margin:14px 0 2px;padding:12px 4px;border-top:1px solid var(--line);color:var(--fg);font-weight:700;font-size:13px}
+body.m .mall svg{transition:transform .2s}body.m .mall[aria-expanded=true] svg{transform:rotate(180deg)}body.m .mfavhint{margin:8px 2px 0;color:var(--muted);font-size:12px}
+#mLiveBar,#mFit{display:none}
+body.m #mLiveBar:not([hidden]){display:flex;position:absolute;left:10px;right:10px;top:8px;z-index:30;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:12.5px;font-weight:700;color:var(--fg);animation:mIn .2s ease-out}
+body.m #mLiveBar .dot{width:8px;height:8px;border-radius:50%;background:var(--down);flex:none}body.m #mLiveBar .t{flex:1;min-width:0;display:flex;flex-direction:column}
+body.m #mLiveBar small{font-weight:500;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.m #mLiveBar button{all:unset;cursor:pointer;padding:8px 12px;border-radius:9px;background:var(--accent);color:#111;font-weight:700;font-size:12.5px}
+body.m #mFit b{color:var(--accent);font-weight:800;padding-left:8px;border-left:1px solid var(--line)}
+body.m #mFit:not([hidden]){all:unset;display:flex;white-space:nowrap;position:absolute;left:50%;top:44%;transform:translateX(-50%);z-index:25;align-items:center;gap:7px;padding:9px 14px;border-radius:20px;background:var(--panel);border:1px solid var(--line);color:var(--fg);font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:mIn .2s ease-out}
+@keyframes mIn{from{opacity:0;transform:translateY(-4px)}}body.m #mFit:not([hidden]){animation:none}
+body.m .mtog[disabled]{opacity:.35}body.m .mtogs.mact{margin-top:8px}
+body.m .mxrow.mrrow{flex-wrap:wrap;row-gap:10px}body.m .mseg.mrng{flex:1 1 100%;display:grid;grid-template-columns:repeat(8,1fr);max-width:none}body.m .mseg.mrng button{min-width:0;padding-left:0;padding-right:0}
 </style>
 
 <div id="bootSplash" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#E8A317"/><circle cx="37.5" cy="29.5" r="14.5" fill="#0b0e14"/></svg><span></span></div>
@@ -2525,7 +2540,7 @@ function visPop(anchor,d,p){
 function hhmm(d){const h=d.getUTCHours(),m=pad2(d.getUTCMinutes());return G.cstyle&&G.cstyle.h12?((h%12)||12)+":"+m+(h<12?" AM":" PM"):pad2(h)+":"+m}
 
 // ================= reset view =================
-function resetView(p){if(!p)return;p.chart.timeScale().applyOptions({barSpacing:8,rightOffset:12});p.chart.timeScale().scrollToRealTime();p.chart.priceScale("right").applyOptions({autoScale:true});p.dirty=true;if(G.syncTime)setTimeout(()=>alignFrom(p),0)}
+function resetView(p){if(!p)return;p.chart.timeScale().applyOptions({barSpacing:8,rightOffset:12});p.chart.timeScale().scrollToRealTime();p.chart.priceScale("right").applyOptions({autoScale:true});if(cfg(p).autoScale===false){cfg(p).autoScale=true;try{applyScale(p)}catch(_){}save()}p.dirty=true;if(G.syncTime)setTimeout(()=>alignFrom(p),0)}
 // split view: an X appears when the mouse is near a chart's top-right corner; it closes only that chart
 function addCloseBtn(p){const b=document.createElement("button");b.className="pclose";b.type="button";b.title="Close this chart";b.setAttribute("aria-label","Close this chart");
   b.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';p.el.appendChild(b);
@@ -3265,7 +3280,7 @@ function bindTfPicker(p,lg){const c=cfg(p),ds=dsOf(p);
     const el=openPop(tb,"tfpop",list.map(x=>'<div class="tfi'+(x===c.tf?" cur":"")+'"><button class="tfgo" data-go="'+x+'">'+x+'</button><button class="tfstar'+(fv.includes(x)?" on":"")+'" data-star="'+x+'" aria-pressed="'+fv.includes(x)+'" aria-label="'+(fv.includes(x)?"Remove "+x+" from":"Add "+x+" to")+' favorites">'+STAR+"</button></div>").join("")+'<button class="tfgo tfcustom" data-go="__custom">Custom…</button>');
     if(!el)return;el.addEventListener("click",e=>{const g=e.target.closest("[data-go]"),st=e.target.closest("[data-star]");
       if(g){closePop();if(g.dataset.go==="__custom")openCustomTf(p);else setTf(p,g.dataset.go);return}
-      if(st){const x=st.dataset.star,l=favTfs();const i=l.indexOf(x);if(i>=0)l.splice(i,1);else{l.push(x);l.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}st.classList.toggle("on",i<0);st.setAttribute("aria-pressed",String(i<0));save();renderLegends()}})}}
+      if(st){const x=st.dataset.star,l=favTfs();const i=l.indexOf(x);if(i>=0)l.splice(i,1);else{l.push(x);l.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}st.classList.toggle("on",i<0);st.setAttribute("aria-pressed",String(i<0));save();renderLegends();if(isM)mTfWheel()}})}}
 
 // ---- resizable split view ----
 const SPLIT_DEF={x:.5,y:.5,x3:.58};
@@ -3890,7 +3905,7 @@ function setJumpRange(){const ds=activeDs();$("jumpDate").min=fmtDate(ds.times[0
 
 function tipUI(){const t=$("tipStrip");if(G.tipDone){t.hidden=true;return}t.innerHTML='<span><b>New here?</b> 1. Click <b>Select bar</b> (or <b>Random</b>) to pick a start candle · 2. Press <b>Play</b> (Space) · 3. Press <b>B</b> to buy or <b>S</b> to sell. Prices are simulated practice data until you import your own (More → Import).</span><button class="btn sm solid" id="tipOk">Got it</button>';t.hidden=false;$("tipOk").onclick=()=>{G.tipDone=true;t.hidden=true;save()}}
 // ================= persistence =================
-const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl","mLegMin","mIndOff"];
+const SAVE_KEYS=["dayStart","layout","active","sync","panes","drawings","favs","favShow","favPos","dock","ticketFloat","ticketMin","ticketPos","tz","rth","stepBy","speed","colors","risk","spreads","playbooks","magnet","lockAll","hideDraw","sessions","cur","nextId","dashTab","filters","theme","view","setTab","tipDone","cstyle","syncTime","syncZoom","myInds","recentColors","tester","fibDefault","lsDefault","toolStyle","toolTpl","gannDefault","otbQty","hoverSelect","favTfs","split","drawTemplates","watch","syncSym","syncTf","hiddenInds","alerts","alertLog","alTab","floatPos","floatPosD","csTemplates","rbarPos","csTab","hiddenSyms","airFav","ledgerUrl","mLegMin","mIndOff","mAllTools","floatPosM"];
 let saveT;
 function saveNow(){clearTimeout(saveT);saveT=null;try{const st={v:3};SAVE_KEYS.forEach(k=>st[k]=G[k]);localStorage.setItem(LS,JSON.stringify(st,(k,v)=>k&&k[0]==="_"||k==="fn"?undefined:v))}catch(e){}}
 function save(){if(saveSuppress)return;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
@@ -4501,7 +4516,10 @@ async function liveHeal(epic){const id=liveId(epic),ds=DS[id];if(!ds||!ds.bars||
   if(changed){liveInval(id);panes.forEach(p=>{if(cfg(p).ds===id)fullRender(p)})}return changed}
 async function liveConnect(){liveStatus("wait","Connecting…");
   Promise.all((LV.st.epics||[]).map(e=>liveShowCache(e).catch(()=>{})));
-  try{await capLogin()}catch(e){liveStatus("err",e.message);return false}
+  try{await capLogin()}catch(e){const bad=/wrong|not set up|token/i.test(e.message);clearTimeout(LV.connT);
+    if(!bad&&LV.st.on&&liveOn){const d=Math.min(60000,15000*Math.pow(2,LV.cRetry=(LV.cRetry||0)+1)/2);liveStatus("wait",e.message+" Trying again in "+Math.round(d/1000)+"s.");LV.connT=setTimeout(()=>{if(LV.st.on&&liveOn)liveConnect()},d)}
+    else liveStatus("err",e.message);return false}
+  LV.cRetry=0;
   liveStatus("wait","Loading price history…");liveStream();livePing();
   const shown=new Set(panes.map(p=>cfg(p).ds)),eps=[...LV.st.epics].sort((a,b)=>shown.has(liveId(b))-shown.has(liveId(a)));
   await Promise.all(eps.map(e=>liveLoad(e).catch(err=>toast(e+": "+err.message))));
@@ -4519,7 +4537,7 @@ function liveEnter(resume){if(!liveCred()){liveDialog();return}
 function liveExit(){if(!liveOn)return;liveDisconnect();liveOn=false;LV.st.mode="replay";if(G.dock.panel==="watch")G.dock.panel=LV.st.rdock||"trade";LV.st.panes=G.panes;G.panes=LV.st.rpanes||G.panes;LV.st.rpanes=null;liveSave();document.body.classList.remove("live");buildPanes();applyDock();renderHdr();ui();save();liveModeUI()}
 function liveModeUI(){const cb=document.querySelector('#viewSeg [data-v="chart"]');if(cb&&liveOn&&G.view==="chart")cb.setAttribute("aria-pressed","false");const lb=$("liveBtn");if(lb)lb.setAttribute("aria-pressed",String(liveOn&&G.view==="chart"))}
 function liveStatus(s,msg){LV.status=s;LV.msg=msg||"";liveChip()}
-function liveChip(){const b=$("liveBtn");if(!b)return;b.dataset.st=liveOn?LV.status:"off";liveModeUI();
+function liveChip(){const b=$("liveBtn");if(!b)return;b.dataset.st=liveOn?LV.status:"off";liveModeUI();if(typeof mLiveBar==="function")mLiveBar();
   const p=activePane(),ds=p&&dsOf(p),q=ds&&ds.source==="live"?LV.quotes[ds.id.slice(5)]:null;
   const age=LV.lastTick?Math.round((Date.now()-LV.lastTick)/1000):null;
   b.title=!liveOn?"Switch to live charts (Capital.com)":LV.status==="err"?LV.msg:LV.status==="wait"?LV.msg:age==null||age>120?"Connected. No price updates right now (market may be closed).":"Live. Last update "+age+"s ago";
@@ -5136,6 +5154,7 @@ function mMore(){
   const n=layoutCount(),rth=cfg(activePane()).sess==="RTH";
   let h='<div class="mcards">'+'<button class="mcard" data-mm="live" aria-pressed="'+liveOn+'">'+MI(MICON.live,22)+"<b>Live</b><small>Real-time charts</small></button>"+'<button class="mcard" data-mm="replay" aria-pressed="'+!liveOn+'">'+MI(MICON.replay,22)+"<b>Replay</b><small>Practise on past bars</small></button></div>";
   h+="<h6>Chart</h6><div class=\"mgroup\">"+mRow("ind",MICON.ind,"Indicators")+mRow("panel:alerts",MICON.alerts,"Alerts")+mRow("panel:objects",MICON.layers,"Object list","Every drawing on this symbol")+mRow("cs",MICON.gear,"Chart settings","Colors, scales, status line")+mRow("snap",MICON.cam,"Snapshot")+mRow("resetView",MICON.reset,"Reset chart view")+
+    '<div class="mxrow mrrow" role="group" aria-label="Date range">'+MI(MICON.clock)+'<span class="ml">Range</span><span class="mseg mrng">'+RANGES.map(r=>'<button data-mrng="'+r[0]+'">'+r[0]+"</button>").join("")+"</span></div>"+
     '<div class="mxrow" role="group" aria-label="Trading hours">'+MI(MICON.clock)+'<span class="ml">Trading hours</span><span class="mseg"><button data-ms="ETH" aria-pressed="'+!rth+'">ETH</button><button data-ms="RTH" aria-pressed="'+rth+'">RTH</button></span></div>'+
     '<div class="mxrow" role="group" aria-label="Show on chart">'+MI(MICON.chart)+'<span class="ml">On chart</span><span class="mseg">'+(document.body.classList.contains("live")?"":'<button data-mshow="otb" aria-pressed="'+!(G.cstyle&&G.cstyle.otb===false)+'">Buy/Sell</button>')+'<button data-mshow="inds" aria-pressed="'+!G.mIndOff+'">Indicators</button></span></div>'+
     '<div class="mxrow" role="group" aria-label="Price scale">'+MI(MICON.dash)+'<span class="ml">Price scale</span><span class="mseg">'+[["pct","%"],["log","Log"]].map(([k,l])=>{const on=cfg(activePane()).scaleMode===(k==="log"?1:2);return'<button data-msm="'+k+'" aria-pressed="'+on+'">'+l+'</button>'}).join("")+'</span></div>'+'<label class="mxrow">'+MI(MICON.globe)+'<span class="ml">Time zone</span><select data-mirror="tzSel" aria-label="Time zone">'+opt("tzSel")+"</select></label>"+
@@ -5151,6 +5170,7 @@ function mMore(){
     (mStandalone()?"":mInstall?mRow("install",MICON.phone,"Install Nocta","Add it to your home screen"):mIOS()?mRow("iosInstall",MICON.phone,"Add to Home Screen","Opens full screen, like an app"):"")+"</div>";
   mSheet("more","Menu",h,e=>{
     if(e.target.closest("[data-mm]"))return mModeClick(e);
+    const rg=e.target.closest("[data-mrng]");if(rg){mClose();rangeUI();const b=$("rangeSeg")&&$("rangeSeg").querySelector('[data-r="'+rg.dataset.mrng+'"]');if(b)b.click();return}
     const s=e.target.closest("[data-ms]");if(s){const b=$("sessSeg").querySelector('[data-s="'+s.dataset.ms+'"]');if(b)b.click();s.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===s)));return}
     const mw=e.target.closest("[data-mshow]");if(mw){if(mw.dataset.mshow==="otb"){G.cstyle=G.cstyle||{};G.cstyle.otb=G.cstyle.otb===false;mw.setAttribute("aria-pressed",String(G.cstyle.otb))}else{G.mIndOff=!G.mIndOff;mw.setAttribute("aria-pressed",String(!G.mIndOff))}G.mLegMin=false;renderLegends();save();return}
     const sm=e.target.closest("[data-msm]");if(sm){const b=activePane().el.querySelector('.scalebtns [data-sm="'+sm.dataset.msm+'"]');if(b){b.click();const m=cfg(activePane()).scaleMode;sm.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(m===(x.dataset.msm==="log"?1:2))))}return}
@@ -5169,13 +5189,20 @@ function mAct(a){
   if(f)f();
 }
 function mTools(){
-  const tile=id=>'<button class="mtool" data-mt="'+id+'" aria-pressed="'+(tool===id)+'">'+ico(id,22)+"<span>"+esc(TOOLDEF[id].n)+"</span></button>";
+  const STAR='<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+  const tile=(id,st)=>{const fv=(G.favs||[]).includes(id);return'<div class="mtwrap"><button class="mtool" data-mt="'+id+'" aria-pressed="'+(tool===id)+'">'+ico(id,22)+"<span>"+esc(TOOLDEF[id].n)+"</span></button>"+(st?'<button class="mstar'+(fv?" on":"")+'" data-mfav="'+id+'" aria-pressed="'+fv+'" aria-label="'+(fv?"Remove "+esc(TOOLDEF[id].n)+" from":"Add "+esc(TOOLDEF[id].n)+" to")+' favorites">'+STAR+"</button>":"")+"</div>"};
   const TOG={magnet:"Magnet",stay:"Keep drawing",lockAll:"Lock all",hideDraw:"Hide all"};
-  let h='<div class="mtogs">'+RAILX.filter(x=>TOG[x[0]]).map(([k,,d])=>'<button class="mtog" data-mx="'+k+'" aria-pressed="'+!!G[k]+'">'+MI(d,20)+"<span>"+TOG[k]+"</span></button>").join("")+'<button class="mtog" data-mx="clear">'+MI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',20)+"<span>Remove all</span></button></div>";
+  let h='<div class="mtogs">'+RAILX.filter(x=>TOG[x[0]]).map(([k,,d])=>'<button class="mtog" data-mx="'+k+'" aria-pressed="'+!!G[k]+'">'+MI(d,20)+"<span>"+TOG[k]+"</span></button>").join("")+'<button class="mtog" data-mx="clear">'+MI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',20)+"<span>Remove all</span></button></div>"+
+    '<div class="mtogs mact"><button class="mtog" data-ma="undo"'+(UNDO.past.length?"":" disabled")+'>'+MI(MICON.undo,20)+'<span>Undo</span></button><button class="mtog" data-ma="redo"'+(UNDO.future.length?"":" disabled")+'>'+MI(MICON.redo,20)+'<span>Redo</span></button><button class="mtog" data-ma="paste"'+(CLIP&&CLIP.length?"":" disabled")+'>'+MI('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/>',20)+'<span>Paste</span></button></div>';
   const fav=(G.favs||[]).filter(id=>TOOLDEF[id]);
-  h+="<h6>"+(fav.length?"Favorites":"Pointer")+'</h6><div class="mtgrid">'+tile("cursor")+fav.map(tile).join("")+"</div>";
-  GROUPS.forEach(([g,name,ids])=>{const l=ids.filter(i=>TOOLDEF[i]);if(l.length)h+="<h6>"+esc(name)+'</h6><div class="mtgrid">'+l.map(tile).join("")+"</div>"});
-  mSheet("tools","Drawing tools",h,e=>{const t=e.target.closest("[data-mt]");if(t){mClose();setTool(t.dataset.mt);return}
+  h+="<h6>Favorites</h6>"+'<div class="mtgrid">'+tile("cursor")+fav.map(id=>tile(id,1)).join("")+"</div>"+(fav.length?"":'<p class="mfavhint">Tap the star on any tool below to add it here.</p>');
+  h+='<button class="mall" data-mall aria-expanded="'+!!G.mAllTools+'">All tools<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="mallw"'+(G.mAllTools?"":" hidden")+">";
+  GROUPS.forEach(([g,name,ids])=>{const l=ids.filter(i=>TOOLDEF[i]);if(l.length)h+="<h6>"+esc(name)+'</h6><div class="mtgrid">'+l.map(id=>tile(id,1)).join("")+"</div>"});
+  h+="</div>";
+  const sh=mSheet("tools","Drawing tools",h,e=>{const sf=e.target.closest("[data-mfav]");if(sf){const id=sf.dataset.mfav,i=G.favs.indexOf(id);if(i>=0)G.favs.splice(i,1);else G.favs.push(id);mBuzz(8);save();favUI();railUI();const b=$("msheet").querySelector(".msbody"),y=b?b.scrollTop:0;mTools();const b2=$("msheet").querySelector(".msbody");if(b2)b2.scrollTop=y;return}
+    const ma=e.target.closest("[data-ma]");if(ma){if(ma.disabled)return;mClose();({undo,redo,paste:pasteClip})[ma.dataset.ma]();return}
+    if(e.target.closest("[data-mall]")){G.mAllTools=!G.mAllTools;save();const b=$("msheet");b.querySelector(".mallw").hidden=!G.mAllTools;b.querySelector("[data-mall]").setAttribute("aria-expanded",String(!!G.mAllTools));return}
+    const t=e.target.closest("[data-mt]");if(t){mClose();setTool(t.dataset.mt);return}
     const x=e.target.closest("[data-mx]");if(!x)return;const b=$("rail").querySelector('[data-x="'+x.dataset.mx+'"]');if(x.dataset.mx==="clear")mClose();if(b)b.click();if(x.dataset.mx!=="clear")x.setAttribute("aria-pressed",String(!!G[x.dataset.mx]))});
 }
 function mSwipe(el,handleSel,close){el.addEventListener("pointerdown",e=>{if(!isM||!e.target.closest(handleSel)||e.target.closest("button,select,input,a"))return;const y0=e.clientY;let dy=0;el.style.transition="none";
@@ -5186,13 +5213,14 @@ function mApply(){const on=MQ.matches;if(on===isM&&document.body.classList.conta
   panes.forEach(p=>{p.dirty=true;try{applyTheme(p)}catch(_){}});mPanes();favUI();tipUI();renderHdr();renderLegends();mSync();dispatchEvent(new Event("resize"))}
 // TradingView on a phone: the crosshair goes away when the finger lifts; a button brings you back to the newest bar
 function mPanes(){panes.forEach(p=>{try{p.chart.applyOptions({trackingMode:{exitMode:isM?0:1}})}catch(_){}if(!p._mLat){p._mLat=1;p.chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{if(p===activePane())mLatestUI()})}});mLatestUI()}
-function mLatestUI(){const b=$("mLatest"),p=activePane();if(!b||!p)return;let far=false;try{far=isM&&G.view==="chart"&&p.chart.timeScale().scrollPosition()<-2}catch(_){}if(b.hidden===far)b.hidden=!far}
+function mLatestUI(){const b=$("mLatest"),p=activePane();if(!b||!p)return;let far=false;try{far=isM&&G.view==="chart"&&p.chart.timeScale().scrollPosition()<-2}catch(_){}const off=isM&&G.view==="chart"&&cfg(p).autoScale===false,show=far||off,k=off?"r":"j";
+  if(b._k!==k){b._k=k;b.innerHTML=MI(off?MICON.reset:'<path d="m6 7 5 5-5 5M13 7l5 5-5 5"/>',20);b.setAttribute("aria-label",off?"Reset chart: fit prices and go to the latest bar":"Go to the latest bar")}if(b.hidden===show)b.hidden=!show}
 function mInit(){
   const app=document.querySelector(".app");
   app.insertAdjacentHTML("beforeend",'<nav id="mnav" aria-label="Sections"></nav>');
   $("hdrChart").insertAdjacentHTML("beforebegin",'<button id="mMode" data-st=""></button><span id="mTitle"></span>');
   document.querySelector(".center").insertAdjacentHTML("beforeend",'<button id="mDraw" aria-label="Drawing tools" aria-pressed="false"></button><div id="mHint" hidden role="status"></div><button id="mLatest" hidden aria-label="Go to the latest bar">'+MI('<path d="m6 7 5 5-5 5M13 7l5 5-5 5"/>',20)+'</button>');
-  $("mLatest").onclick=()=>{const p=activePane();if(p)p.chart.timeScale().scrollToRealTime()};
+  $("mLatest").onclick=()=>{const p=activePane();if(!p)return;if(cfg(p).autoScale===false)resetView(p);else p.chart.timeScale().scrollToRealTime();mLatestUI()};
   document.body.insertAdjacentHTML("beforeend",'<div id="mback" hidden></div><div id="msheet" hidden role="dialog" aria-modal="true"></div>');
   $("mnav").onclick=e=>{const b=e.target.closest("[data-m]");if(b)mNav(b.dataset.m)};
   $("mMode").onclick=mModeSheet;$("mDraw").onclick=()=>mSheetK==="tools"?mClose():mTools();
@@ -5224,7 +5252,7 @@ function mInit(){
 // ---- phone gestures (Dec 15): timeframe wheel, speed drum, slide-to-size, pencil fan, swipe the replay bar, pull down for the watchlist ----
 const mBuzz=ms=>{try{if(isM&&navigator.vibrate)navigator.vibrate(ms||8)}catch(_){}};
 function mTfWheel(){const h=$("hdrChart"),p=activePane();if(!h||!p)return;const c=cfg(p),ds=dsOf(p);
-  const list=TF_LIST.filter(x=>parseTf(x).sec>=ds.baseSec);if(!list.includes(c.tf)){list.push(c.tf);list.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}
+  const list=favTfs().filter(x=>{const t=parseTf(x);return t&&t.sec>=ds.baseSec});if(!list.includes(c.tf)){list.push(c.tf);list.sort((a,b)=>parseTf(a).sec-parseTf(b).sec)}
   let w=h.querySelector(".mtfw");if(!w){w=document.createElement("div");w.className="mtfw";w.setAttribute("aria-label","Timeframe. Swipe sideways to change, tap the middle one for the full list");const tr=h.querySelector(".tfrow");if(tr)tr.after(w);else h.appendChild(w)}
   w.innerHTML=list.map(x=>'<button data-tfw="'+esc(x)+'" aria-pressed="'+(x===c.tf)+'">'+esc(tfShort(x))+"</button>").join("");
   const items=[...w.children],cur=items.find(b=>b.dataset.tfw===c.tf);
@@ -5249,7 +5277,29 @@ function mSlide(el,notch,onStep,onMove,onEnd){let st=null;
     e.preventDefault();const d=e.clientX-st.x,n=Math.trunc(d/notch);while(st.n<n){st.n++;onStep(1)}while(st.n>n){st.n--;onStep(-1)}if(onMove)onMove(d,st.n)},true);
   const end=()=>{if(st&&st.on){el._noClick=Date.now();if(onEnd)onEnd(st.n)}st=null};el.addEventListener("pointerup",end,true);el.addEventListener("pointercancel",end,true);
   el.addEventListener("click",e=>{if(Date.now()-(el._noClick||0)<350){e.stopPropagation();e.preventDefault()}},true)}
+// phone: say plainly when Live has dropped, and offer the fix; offer to fit candles that are off screen
+function mLiveBar(){const el=$("mLiveBar");if(!el)return;const bad=isM&&liveOn&&(LV.status==="err"||LV.status==="wait");
+  if(!bad){clearTimeout(el._t);el._t=0;el.hidden=true;return}const show=()=>{el._t=0;if(!(isM&&liveOn&&(LV.status==="err"||LV.status==="wait")))return;const cred=LV.status==="err"&&/wrong|not set up/i.test(LV.msg);
+    const k=LV.status+"|"+LV.msg;if(el._k===k&&!el.hidden)return;el._k=k;el.innerHTML='<span class="dot"></span><span class="t">'+(LV.status==="err"?"Live disconnected":"Reconnecting…")+"<small>"+esc(LV.msg||"")+"</small></span>"+(LV.status==="err"?'<button data-a="'+(cred?"cfg":"re")+'">'+(cred?"Fix login":"Reconnect")+"</button>":"");el.hidden=false};if(!el.hidden||LV.status==="err"){clearTimeout(el._t);show()}else if(!el._t)el._t=setTimeout(show,4000)}
+function mFitCheck(){const el=$("mFit");if(!el)return;let off=false;const p=activePane();
+  try{if(isM&&p&&G.view==="chart"&&p.view&&p.view.length&&cfg(p).autoScale===false){const lr=p.chart.timeScale().getVisibleLogicalRange();if(lr){const a=Math.max(0,Math.floor(lr.from)),z=Math.min(p.view.length-1,Math.ceil(lr.to));let hi=-1e18,lo=1e18;for(let i=a;i<=z;i++){const v=p.view[i];if(v.high>hi)hi=v.high;if(v.low<lo)lo=v.low}
+    const top=p.candle.coordinateToPrice(0),bot=p.candle.coordinateToPrice(p.ph||p.el.clientHeight);if(z>=a&&top!=null&&bot!=null)off=hi<Math.min(top,bot)||lo>Math.max(top,bot)}}}catch(_){}
+  if(el.hidden===off)el.hidden=!off;mLatestUI()}
+function mFloatPos(){const s=document.body.style,q=G.floatPosM;if(q){s.setProperty("--fbx",q.x+"px");s.setProperty("--fby",q.b+"px")}else{s.removeProperty("--fbx");s.removeProperty("--fby")}}
+function mFloatDrag(){mFloatPos();document.addEventListener("pointerdown",e=>{const g=isM&&e.target.closest(".floatbar [data-grip]");if(!g)return;e.stopPropagation();e.preventDefault();const fb=g.closest(".floatbar"),host=fb.offsetParent||fb.parentElement;
+  const now=Date.now();if(now-(fb._mgt||0)<350){fb._mgt=0;G.floatPosM=null;mFloatPos();save();return}fb._mgt=now;
+  const hr=host.getBoundingClientRect(),r=fb.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;fb.classList.add("drag");
+  const mv=ev=>{const x=clamp(ev.clientX-dx-hr.left,4,Math.max(4,hr.width-fb.offsetWidth-4)),top=clamp(ev.clientY-dy-hr.top,4,hr.height-fb.offsetHeight-4);G.floatPosM={x:Math.round(x),b:Math.round(hr.height-top-fb.offsetHeight)};mFloatPos()},
+    up=()=>{fb.classList.remove("drag");removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);save()};
+  addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)},true)}
 function mGest(){
+  document.querySelector(".center").insertAdjacentHTML("beforeend",'<div id="mLiveBar" hidden role="status"></div><button id="mFit" hidden>'+MI('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',16)+"<span>Candles are off screen</span><b>Fit</b></button>");
+  $("mLiveBar").onclick=e=>{const a=e.target.closest("[data-a]");if(!a)return;if(a.dataset.a==="cfg")liveDialog();else{LV.cRetry=0;clearTimeout(LV.connT);liveConnect()}};
+  $("mFit").onclick=()=>{const p=activePane();if(!p)return;cfg(p).autoScale=true;applyScale(p);markDirty(p);save();$("mFit").hidden=true;mLatestUI()};
+  mFloatDrag();
+  setInterval(mFitCheck,1000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!liveOn||!LV.st.on)return;const ws=LV.ws;if(LV.status==="err"&&!/wrong|not set up/i.test(LV.msg)){LV.cRetry=0;clearTimeout(LV.connT);liveConnect()}else if(ws&&ws.readyState>1&&LV.status!=="wait")liveReconnect()});
+
   // replay speed: a button that opens the drum (the select stays for the computer)
   const sp=$("speedSel");if(sp&&!$("mSpeed")){sp.insertAdjacentHTML("afterend",'<button class="btn" id="mSpeed" aria-label="Replay speed"></button>');$("mSpeed").onclick=mSpeedDrum;sp.addEventListener("change",mSpeedUI);mSpeedUI()}
   // swipe the replay strip: one candle per notch, a small counter shows how far

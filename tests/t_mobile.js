@@ -54,6 +54,13 @@ const {open}=require('./ph.js');
  // tf wheel: swipe it sideways and the chart follows when it settles
  {const w=await E('(()=>{const r=document.querySelector(".mtfw").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');await T('touchStart',[[w[0]+20,w[1]]]);for(let i=1;i<=5;i++){await T('touchMove',[[w[0]+20+i*9,w[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(1300);
   const tf=await E('cfg(activePane()).tf');ok(tf!=='4h'&&(await pg.textContent('#hdrChart .mtfw button.on'))===await E('tfShort(cfg(activePane()).tf)'),'swiping the wheel changes timeframe to '+tf);await E('setTf(activePane(),"4h")');await pg.waitForTimeout(300)}
+ {await E('G.favTfs=["5m","15m","1h"];setTf(activePane(),"15m")');await pg.waitForTimeout(400);const l=await pg.$$eval('#hdrChart .mtfw button',b=>b.map(x=>x.dataset.tfw).join());ok(l==='5m,15m,1h','wheel shows only favourite timeframes: '+l);
+  await tap('#hdrChart .mtfw button.on');await tap('.tfpop [data-star="4h"]');await pg.waitForTimeout(200);const l2=await pg.$$eval('#hdrChart .mtfw button',b=>b.map(x=>x.dataset.tfw).join());ok(l2==='5m,15m,1h,4h','starring 4h adds it to the wheel: '+l2);
+  await E('closePop();G.favTfs=TF_FAV0.slice();setTf(activePane(),"4h")');await pg.waitForTimeout(300)}
+ {await E('G.favs=["trend","hline"];G.mAllTools=false');await tap('#mDraw');const f=await pg.evaluate(()=>[...document.querySelector('#msheet .mtgrid').querySelectorAll('[data-mt]')].map(x=>x.dataset.mt).join());ok(f==='cursor,trend,hline','tools sheet shows favourites first: '+f);
+  ok(!(await pg.isVisible('#msheet .mallw')),'other tools folded under All tools');await tap('#msheet [data-mall]');ok(await pg.isVisible('#msheet .mallw'),'All tools opens');
+  await tap('#msheet .mallw [data-mfav="fib"]');ok((await E('G.favs.join()'))==='trend,hline,fib','star adds Fib to favourites');ok(await pg.isVisible('#msheet .mtgrid [data-mfav="fib"].on'),'Fib star lit');
+  await tap('#msheet [data-mfav="trend"].on');ok((await E('G.favs.join()'))==='hline,fib','star removes Trend');await tap('#msheet [data-mclose]');await pg.waitForTimeout(200)}
  // replay: random + step + play
  await tap('#randBtn');await pg.waitForTimeout(400);const b0=await E('activePane().b');await tap('#stepBtn');await pg.waitForTimeout(200);ok(await E('activePane().b')!==b0,'step forward works');
  // trade sheet: buy
@@ -113,7 +120,19 @@ const {open}=require('./ph.js');
  // slide on the size in the Trade sheet
  if(await E('!liveOn')){await E('mNav("trade")');await pg.waitForTimeout(500);await E('(()=>{const r=$("riskOn");if(r.checked)r.click()})()');await pg.waitForTimeout(200);const l0=+await E('$("lotsIn").value'),lb=await E('(()=>{const r=$("lotsIn").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');
   await T('touchStart',[[lb[0],lb[1]]]);for(let i=1;i<=8;i++){await T('touchMove',[[lb[0]+i*8,lb[1]]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(300);ok(+await E('$("lotsIn").value')>l0,'sliding the size raises it');await E('mDockClose()');await pg.waitForTimeout(400)}
+ // reset button when auto is off; movable drawing bar; undo/redo/paste; date range
+ {await E('{const p=activePane();cfg(p).autoScale=false;applyScale(p);mLatestUI()}');await pg.waitForTimeout(1200);ok(await pg.isVisible('#mLatest'),'reset button shows when the price scale is not auto');
+  await (await pg.$('#mLatest')).tap();await pg.waitForTimeout(500);ok(await E('cfg(activePane()).autoScale')===true&&!(await pg.isVisible('#mLatest')),'reset turns auto back on (saved) and hides');
+  const d=await E('(()=>{const a=(G.drawings[activeDs().id]||[]).filter(x=>x.type==="hline");return a.length?a[a.length-1].id:null})()');await E('{const d=(G.drawings[activeDs().id]||[]).find(x=>x.id==="'+d+'");select(d,activeDs().id);panes.forEach(positionFloat)}');await pg.waitForTimeout(400);
+  const fb=await pg.$('.floatbar:not([hidden]) [data-grip]');ok(!!fb&&await fb.isVisible(),'drawing bar has a drag handle on the phone');
+  if(fb){console.log('gripdbg',await pg.evaluate(()=>{const g=document.querySelector('.floatbar:not([hidden]) [data-grip]'),r=g.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return JSON.stringify([r.x,r.y,r.width,r.height,e&&(e.id||e.className||e.tagName)])}));const r=await fb.boundingBox(),b0=await (await pg.$('.floatbar:not([hidden])')).boundingBox();await T('touchStart',[[r.x+r.width/2,r.y+r.height/2]]);for(let i=1;i<=8;i++){await T('touchMove',[[r.x+r.width/2+i*6,r.y+r.height/2-i*25]]);await pg.waitForTimeout(16)}await T('touchEnd',[]);await pg.waitForTimeout(300);
+   const b1=await (await pg.$('.floatbar:not([hidden])')).boundingBox();ok(b1.y<b0.y-120,'drawing bar moves with the finger '+Math.round(b0.y)+'->'+Math.round(b1.y));ok(await E('!!G.floatPosM'),'bar position remembered');
+   await pg.screenshot({path:'m1-fbmove.png'});await tapAt(r.x+r.width/2+48,r.y+r.height/2-200);await pg.waitForTimeout(80);}
+  await E('select(null);CLIP=null');await pg.waitForTimeout(200);await tap('#mDraw');ok(await pg.isVisible('#msheet [data-ma="undo"]'),'undo in tools sheet');ok(await E('document.querySelector("#msheet [data-ma=paste]").disabled'),'paste off when nothing copied');
+  const j0=await E('drawJSON()');await tap('#msheet [data-ma="undo"]');ok(await E('drawJSON()')!==j0,'undo from tools sheet undoes the last change');
+  await tap('#mDraw');await tap('#msheet [data-ma="redo"]');ok(await E('drawJSON()')===j0,'redo brings it back');await pg.screenshot({path:'m1-toolsheet.png'});
+  await tap('#mnav [data-m=more]');ok(await pg.isVisible('#msheet [data-mrng="5D"]'),'date ranges in More');await pg.screenshot({path:'m1-more-range.png'});await tap('#msheet [data-mrng="5D"]');await pg.waitForTimeout(400);ok(!(await pg.isVisible('#msheet')),'range picks and closes');await E('G.floatPosM=null;mFloatPos()')}
  // layout fits: nothing wider than the screen
- const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>e.id||e.className),W);ok(!over.length,'nothing sticks out: '+over);
+ const over=await pg.evaluate(W=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return e.offsetParent&&r.width>0&&r.right>W+1&&!e.closest('.tfrow,.mtfw,.floatbar,.legend,.tv-lightweight-charts,#dash,#tester')}).slice(0,6).map(e=>(e.id||e.className||e.tagName)+':'+(e.textContent||'').slice(0,20)+':'+(e.parentElement&&(e.parentElement.id||e.parentElement.className))),W);ok(!over.length,'nothing sticks out: '+over);
  ok(!errs.length,'no errors '+errs.join(' | '));
  console.log(`t_mobile ${W}x${H}: ${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();
