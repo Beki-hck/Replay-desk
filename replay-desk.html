@@ -1899,7 +1899,7 @@ function attachPointer(p){
   function stop(e){e.preventDefault();e.stopPropagation()}
   function startCreate(type,q,e){
     const t=tOf(p,q.x,!["measure","prange"].includes(type));let pr=pOf(p,q.y);if(pr==null)return;pr=snapP(p,q,pr);const ds=dsOf(p);
-    const d={id:"d"+(G.nextId++),type,ds:ds.id,p1:{t,p:pr},color:["measure","prange"].includes(type)?null:type==="callout"?COLORS[0]:COLORS[1],w:1.5,dash:0};applyToolStyle(d,p);if(type==="airange")d.color="#a46bff";
+    const d={id:"d"+(G.nextId++)+DEVTAG,type,ds:ds.id,p1:{t,p:pr},color:["measure","prange"].includes(type)?null:type==="callout"?COLORS[0]:COLORS[1],w:1.5,dash:0};applyToolStyle(d,p);if(type==="airange")d.color="#a46bff";
     if(type==="long"||type==="short"){const dist=stopDist(ds,pr)||atrNow(ds)||pr*0.002,s=type==="long"?1:-1,rr=G.risk.tpUnit==="R"&&G.risk.tpVal>0?G.risk.tpVal:2;d.sl=pr-s*dist;d.tp=pr+s*dist*rr;const x2=lgToX(p,(xToLg(p,q.x)||0)+20);d.p2={t:x2!=null?tOf(p,x2,true):t+tfSec(p)*20,p:pr};pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
     if(type==="text"||type==="callout"){d.text="";if(type==="text"){if(d.tw==null)d.tw=260;if(d.wrap==null)d.wrap=true;if(d.tsize==null)d.tsize=14}pushDrawing(d);doneTool();markDirty(p);editText(p,d);return}
     if(ONE_CLICK.includes(type)){pushDrawing(d);select(d,ds.id);doneTool();markDirty(p);save();return}
@@ -1921,7 +1921,7 @@ function lsEdge(p,d,q){if(d.type!=="long"&&d.type!=="short"||!d.p2)return null;c
 function handleCursor(d,k){if(k==="tw")return"ew-resize";if(/^Ey/.test(k))return"ns-resize";if(/^Ex/.test(k))return"ew-resize";if(k==="tp"||k==="sl"||k==="off")return"ns-resize";if((d.type==="long"||d.type==="short")&&k==="p2")return"ew-resize";if(d.type==="hline"||d.type==="hray")return"ns-resize";if(d.type==="vline")return"ew-resize";return"move"}
 function select(d,dsId){selected=d?Object.assign(d,{ds:dsId||d.ds}):null;markDirty();panes.forEach(positionFloat)}
 function deleteSelected(){if(!selected)return;const l=G.drawings[selected.ds]||[];const i=l.indexOf(selected);if(i>=0)l.splice(i,1);selected=null;markDirty();panes.forEach(positionFloat);save()}
-function cloneSelected(){if(!selected)return;const p=panes.find(q=>dsOf(q).id===selected.ds)||activePane();const{_hs,_box,_o,...r}=selected;const c=JSON.parse(JSON.stringify(r));c.id="d"+(G.nextId++);c.p1.t=shiftBars(p,c.p1.t,6);if(c.p2)c.p2.t=shiftBars(p,c.p2.t,6);c.locked=false;pushDrawing(c);select(c,c.ds);save()}
+function cloneSelected(){if(!selected)return;const p=panes.find(q=>dsOf(q).id===selected.ds)||activePane();const{_hs,_box,_o,...r}=selected;const c=JSON.parse(JSON.stringify(r));c.id="d"+(G.nextId++)+DEVTAG;c.p1.t=shiftBars(p,c.p1.t,6);if(c.p2)c.p2.t=shiftBars(p,c.p2.t,6);c.locked=false;pushDrawing(c);select(c,c.ds);save()}
 // ---- Text tool (TradingView-style: click, type on the chart, fixed width that wraps, right handle sets the width) ----
 const TEXTABLE=["rect","hline","hray","vline","trend","ray","ext","arrow","channel","ellipse"];
 const TXT_SIZES=[10,11,12,14,16,18,20,22,24,28,32,40];
@@ -3130,7 +3130,7 @@ function redo(){if(!UNDO.future.length)return toast("Nothing to redo.");UNDO.pas
 let CLIP=null;
 const strip=d=>JSON.parse(JSON.stringify(d,(k,v)=>k&&k[0]==="_"?undefined:v));
 function copySel(){const l=multi.length?multi:selected?[selected]:[];if(!l.length)return false;CLIP=l.map(strip);toast((l.length>1?l.length+" drawings":"Drawing")+" copied. Press Ctrl+V to paste.");return true}
-function pasteClip(){if(!CLIP)return;const p=activePane(),ds=dsOf(p),out=[];CLIP.forEach(x=>{const c=JSON.parse(JSON.stringify(x));c.id="d"+(G.nextId++);c.ds=ds.id;c.locked=false;c.p1.t=shiftBars(p,c.p1.t,4);if(c.p2)c.p2.t=shiftBars(p,c.p2.t,4);pushDrawing(c);out.push(c)});setMulti(out.length>1?out:[]);select(out[out.length-1],ds.id);markDirty();save()}
+function pasteClip(){if(!CLIP)return;const p=activePane(),ds=dsOf(p),out=[];CLIP.forEach(x=>{const c=JSON.parse(JSON.stringify(x));c.id="d"+(G.nextId++)+DEVTAG;c.ds=ds.id;c.locked=false;c.p1.t=shiftBars(p,c.p1.t,4);if(c.p2)c.p2.t=shiftBars(p,c.p2.t,4);pushDrawing(c);out.push(c)});setMulti(out.length>1?out:[]);select(out[out.length-1],ds.id);markDirty();save()}
 
 // ---- order helpers ----
 function qtyUnits(ds){return(G.otbQty??(G.risk.lots||1))*ds.lot}
@@ -3154,7 +3154,7 @@ function openChartMenu(p,cx,cy,q){const price=pOf(p,q.y);if(price==null)return;c
   el.addEventListener("click",e=>{const b=e.target.closest("[data-cm]");if(!b)return;const a=b.dataset.cm;closePop();
     if(a==="bl"||a==="bs")placeAt(p,1,price);else if(a==="sl"||a==="ss")placeAt(p,-1,price);
     else if(a==="be")moveBE(t);else if(a==="half")closeHalf(t);else if(a==="rev")reverseTrade(t);else if(a==="close")closeTrade(t,"Manual");
-    else if(a==="hl"){const d={id:"d"+(G.nextId++),type:"hline",ds:ds.id,p1:{t:S().T,p:rnd(price,ds)},color:COLORS[1],w:1.5,dash:0};applyToolStyle(d);pushDrawing(d);select(d,ds.id);markDirty();save()}
+    else if(a==="hl"){const d={id:"d"+(G.nextId++)+DEVTAG,type:"hline",ds:ds.id,p1:{t:S().T,p:rnd(price,ds)},color:COLORS[1],w:1.5,dash:0};applyToolStyle(d);pushDrawing(d);select(d,ds.id);markDirty();save()}
     else if(a==="alert")addAlert(ds,price);else if(a==="ralert")removeAlert(nearA.id);else if(a==="settings")openChartSettings();
     else if(a==="copy")copySel();else if(a==="paste")pasteClip();else if(a==="undo")undo();else if(a==="reset")resetView(p);else if(a==="rsplit")resetSplit();
     else if(a==="clear"){const n=(G.drawings[ds.id]||[]).length;if(!n)return toast("No drawings on this symbol.");confirmBox("Remove all "+n+" drawings on "+ds.symbol+"?","You can bring them back with Undo (Ctrl+Z).","Remove",()=>{G.drawings[ds.id]=[];select(null);markDirty();save()},true)}})}
@@ -3184,7 +3184,7 @@ function bindPlus(p){const el=p.chartEl;if(el._plus)return;const b=document.crea
     const m=openPop(ptAnchor(r.left,r.bottom),"campop cmenu",html);if(!m)return;m.setAttribute("aria-label","Price menu");
     m.addEventListener("click",ev=>{const x=ev.target.closest("[data-cm]");if(!x)return;closePop();const a=x.dataset.cm;
       if(a==="alert")addAlert(ds,price);
-      else if(a==="hl"){const d={id:"d"+(G.nextId++),type:"hline",ds:ds.id,p1:{t:S().T,p:rnd(price,ds)},color:COLORS[1],w:1.5,dash:0};applyToolStyle(d);pushDrawing(d);select(d,ds.id);markDirty();save()}
+      else if(a==="hl"){const d={id:"d"+(G.nextId++)+DEVTAG,type:"hline",ds:ds.id,p1:{t:S().T,p:rnd(price,ds)},color:COLORS[1],w:1.5,dash:0};applyToolStyle(d);pushDrawing(d);select(d,ds.id);markDirty();save()}
       else placeAt(p,a==="bl"||a==="bs"?1:-1,price)})};
   el.addEventListener("contextmenu",e=>{if(G.view!=="chart"||selectMode)return;const r=el.getBoundingClientRect(),q={x:e.clientX-r.left,y:e.clientY-r.top};if(q.x>(p.pw||0))return;e.preventDefault();openChartMenu(p,e.clientX,e.clientY,q)})}
 function bindAllPlus(){panes.forEach(bindPlus)}
@@ -3269,43 +3269,53 @@ function drawSettings(d,p){if(typeof genericSettings==="function"&&!["fib","long
 function saveTemplate(d){if(typeof saveTemplateUI==="function")return saveTemplateUI(d);toast("Templates are coming in the next update.")}
 
 
+// a short tag per browser so drawings made on two devices never share an id
+const DEVTAG=(()=>{try{let t=localStorage.getItem("replaydesk.dev");if(!t){t="_"+Math.random().toString(36).slice(2,6);localStorage.setItem("replaydesk.dev",t)}return t}catch(e){return"_"+Math.random().toString(36).slice(2,6)}})();
 // ================= sync between devices (Cloudflare D1 behind /api/sync) =================
-// Each part of the setup is one item: g:<setting>, d:<symbol's drawings>, l:<live watchlist/charts>. The newest change wins.
-// Things that only make sense on one screen (layout, panel sizes, where bars sit) and the Capital.com login are never sent.
+// Only shared things travel: one item per drawing (x:<symbol>|<id>, "null" once deleted), indicators per chart (i:/j:),
+// favourites, alerts, chart look and tool styles (g:<setting>), the Live watchlist (l:). The newest change wins, item by item.
+// Never sent: each screen's own symbol, timeframe, zoom, price scale and layout, replay position, and the Capital.com login.
 const SYNC_LS="replaydesk.sync";
-const SYNC_LOCAL=new Set(["active","layout","view","dock","ticketFloat","ticketMin","ticketPos","favPos","floatPos","floatPosD","floatPosM","rbarPos","split","tipDone","setTab","csTab","dashTab","alTab","mLegMin","mAllTools","drawings","panes"]);
-const SY=Object.assign({on:false,code:"",ts:{},hv:{},since:0,at:0,err:""},load(SYNC_LS)||{});
+
+const SYNC_G=["favs","favShow","favTfs","myInds","hiddenInds","alerts","cstyle","colors","theme","tz","toolStyle","toolTpl","drawTemplates","csTemplates","fibDefault","lsDefault","gannDefault","recentColors","playbooks","hiddenSyms","watch","risk","spreads"];
+const SY=Object.assign({on:false,code:"",ts:{},hv:{},since:0,at:0,err:"",v:2},load(SYNC_LS)||{});
+if(SY.v!==2){Object.assign(SY,{ts:{},hv:{},since:0,v:2})}
 let syT=0,syBusy=false,syLoop=0;
 function sySave(){try{localStorage.setItem(SYNC_LS,JSON.stringify(SY))}catch(e){}}
 function syHash(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+"."+t.length}
 const syJSON=v=>JSON.stringify(v,(k,x)=>k&&k[0]==="_"||k==="fn"?undefined:x);
+const syInd=list=>Array.isArray(list)?list.map(c=>c&&c.ind||[]):null;
 function syItems(){const o={},st=LV.st||{};
-  SAVE_KEYS.forEach(k=>{if(!SYNC_LOCAL.has(k)&&G[k]!==undefined)o["g:"+k]=G[k]});
-  o["g:panes"]=liveOn?st.rpanes:G.panes;o["l:panes"]=liveOn?G.panes:st.panes;o["l:epics"]=st.epics;o["l:names"]=st.names;
-  Object.keys(G.drawings||{}).forEach(ds=>{o["d:"+ds]=G.drawings[ds]});
+  SYNC_G.forEach(k=>{if(G[k]!==undefined)o["g:"+k]=G[k]});
+  o["i:replay"]=syInd(liveOn?st.rpanes:G.panes);o["i:live"]=syInd(liveOn?G.panes:st.panes);o["l:epics"]=st.epics;o["l:names"]=st.names;
+  Object.keys(G.drawings||{}).forEach(ds=>(G.drawings[ds]||[]).forEach(d=>{if(d&&d.id!=null)o["x:"+ds+"|"+d.id]=d}));
   const out={};for(const k in o)if(o[k]!=null)out[k]=syJSON(o[k]);return out}
 function syDirty(){if(!SY.on)return;clearTimeout(syT);syT=setTimeout(()=>syPush(),2500)}
 async function syFetch(method,body,q){const r=await fetch((location.protocol==="file:"?"https://nocta-bs7.pages.dev":"")+"/api/sync"+(q||""),{method,cache:"no-store",headers:Object.assign({"x-sync-code":SY.code},body?{"content-type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(r.status===404?"Sync isn't available on this web address.":"Sync failed ("+r.status+")."));return j}
-async function syPush(){if(!SY.on)return;if(syBusy){syDirty();return}const cur=syItems(),now=Date.now(),items=[];
-  for(const k in cur){const h=syHash(cur[k]);if(SY.hv[k]!==h&&cur[k].length<=1400000)items.push({k,v:cur[k],t:Math.max(now,(SY.ts[k]||0)+1),h})}
+async function syPush(){if(!SY.on)return;if(syBusy){syDirty();return}const cur=syItems(),now=Date.now(),items=[],T=k=>Math.max(now,(SY.ts[k]||0)+1);
+  for(const k in cur){const h=syHash(cur[k]);if(SY.hv[k]!==h&&cur[k].length<=1400000)items.push({k,v:cur[k],t:T(k),h})}
+  for(const k in SY.hv)if(k.startsWith("x:")&&!(k in cur)&&SY.hv[k]!=="del")items.push({k,v:"null",t:T(k),h:"del"});// deleted drawing
   if(!items.length)return;syBusy=true;
   try{for(let i=0;i<items.length;i+=40){const part=items.slice(i,i+40);await syFetch("POST",{items:part.map(x=>({k:x.k,v:x.v,t:x.t}))});part.forEach(x=>{SY.hv[x.k]=x.h;SY.ts[x.k]=x.t})}SY.at=Date.now();SY.err=""}
   catch(e){SY.err=e.message;clearTimeout(syT);syT=setTimeout(()=>syPush(),20000)}finally{syBusy=false;sySave();syUI()}}
 async function syPull(){if(!SY.on||syBusy||draft)return;syBusy=true;const got=[];
-  try{const j=await syFetch("GET",null,"?since="+(SY.since||0));for(const r of j.rows||[]){if(r.s>(SY.since||0))SY.since=r.s;if(r.t<=(SY.ts[r.k]||0))continue;let v;try{v=JSON.parse(r.v)}catch(e){continue}SY.ts[r.k]=r.t;got.push([r.k,v])}
+  try{const j=await syFetch("GET",null,"?since="+(SY.since||0));for(const r of j.rows||[]){if(r.s>(SY.since||0))SY.since=r.s;if(!/^[gilx]:/.test(r.k)||r.t<=(SY.ts[r.k]||0))continue;if(r.k[0]==="g"&&!SYNC_G.includes(r.k.slice(2)))continue;let v;try{v=JSON.parse(r.v)}catch(e){continue}SY.ts[r.k]=r.t;got.push([r.k,v])}
     SY.at=Date.now();SY.err="";if(got.length)syApply(got)}catch(e){SY.err=e.message}finally{syBusy=false;sySave();syUI()}}
 async function syCycle(){if(!SY.on)return;clearTimeout(syT);await syPush();await syPull()}
-function syApply(list){let panesCh=false,look=false,liveCh=false;
+function syApply(list){let look=false,liveCh=false,indCh=false,drawCh=false;const st=LV.st||{};
+  const setInd=(arr,v)=>{if(!Array.isArray(arr)||!Array.isArray(v))return;v.forEach((ind,i)=>{if(arr[i]&&Array.isArray(ind)){arr[i].ind=ind;indCh=true}})};
   list.forEach(([k,v])=>{const ns=k[0],key=k.slice(2);
-    if(ns==="g"){if(key==="panes"){if(liveOn)LV.st.rpanes=v;else{G.panes=v;panesCh=true}}else{G[key]=v;if(/^(cstyle|colors|theme)$/.test(key))look=true}}
-    else if(ns==="d"){G.drawings[key]=Array.isArray(v)?v:[]}
-    else if(ns==="l"){if(key==="panes"){if(liveOn){G.panes=v;panesCh=true}else LV.st.panes=v}else LV.st[key]=v;liveCh=true}});
-  const cur=syItems();list.forEach(([k])=>{if(cur[k]!=null)SY.hv[k]=syHash(cur[k])});
-  if(selected&&!(G.drawings[selected.ds]||[]).includes(selected))selected=null;
-  saveNow();try{localStorage.setItem(LIVE_LS,JSON.stringify(LV.st))}catch(e){}
-  try{if(liveCh)LV.st.epics.forEach(liveReg)}catch(e){}
-  try{if(panesCh){buildPanes();applyDock();renderHdr();if(liveOn)liveConnect()}else panes.forEach(p=>{p.dirty=true;setMarkers(p)});if(look&&G.theme){if(G.theme==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=G.theme}if(look)themeAll();
+    if(ns==="g"){G[key]=v;if(/^(cstyle|colors|theme)$/.test(key))look=true}
+    else if(ns==="i"){setInd(key==="live"?(liveOn?G.panes:st.panes):(liveOn?st.rpanes:G.panes),v)}
+    else if(ns==="x"){const bar=key.lastIndexOf("|"),ds=key.slice(0,bar),id=key.slice(bar+1),arr=G.drawings[ds]||(G.drawings[ds]=[]),i=arr.findIndex(d=>String(d.id)===id);drawCh=true;
+      if(v==null){if(i>=0){if(selected===arr[i])selected=null;arr.splice(i,1)}}else if(i>=0){if(selected===arr[i])selected=null;arr[i]=v}else arr.push(v)}
+    else if(ns==="l"){st[key]=v;liveCh=true}});
+  const cur=syItems();list.forEach(([k,v])=>{SY.hv[k]=k[0]==="x"&&v==null?"del":cur[k]!=null?syHash(cur[k]):SY.hv[k]});
+  saveNow();try{localStorage.setItem(LIVE_LS,JSON.stringify(st))}catch(e){}
+  try{if(liveCh)st.epics.forEach(liveReg)}catch(e){}
+  try{if(indCh)panes.forEach(p=>{rebuildIndicators(p);p.dirty=true});if(drawCh)panes.forEach(p=>{p.dirty=true;setMarkers(p)});
+    if(look&&G.theme){if(G.theme==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=G.theme}if(look)themeAll();
     favUI();railUI();renderLegends();ui();watchUI();if(typeof positionFloat==="function")panes.forEach(positionFloat)}catch(e){console.warn("sync apply",e)}}
 function syNewCode(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(16));let c="";r.forEach((b,i)=>{c+=(i&&i%4===0?"-":"")+A[b%A.length]});return c}
 function syStart(){clearInterval(syLoop);if(!SY.on)return;syLoop=setInterval(()=>{if(document.visibilityState==="visible")syCycle()},20000);setTimeout(syCycle,1500)}
@@ -3467,7 +3477,7 @@ function mkSetPts(d,abs){d.pts=abs.map(a=>({dt:a.t-d.p1.t,dp:a.p-d.p1.p}));d.p2=
 function mkFinish(){if(!mk)return;const{d,abs,p}=mk;mk=null;if(abs.length<2||(d.type==="pitch"&&abs.length<3)){const l=G.drawings[d.ds]||[],i=l.indexOf(d);if(i>=0)l.splice(i,1);toast(d.type==="pitch"?"A pitchfork needs 3 clicks.":"Cancelled.")}else{mkSetPts(d,abs);select(d,d.ds)}p.chart.applyOptions({handleScroll:true,handleScale:true});doneTool();markDirty();save()}
 window.addEventListener("pointerdown",e=>{if(e.button!==0||!MULTI_PT.includes(tool))return;const p=mkPane(e);if(!p||(e.target.closest&&e.target.closest(".floatbar,button,input,select,textarea,.legend")))return;const q=mkQ(p,e);if(q.x>(p.pw||0))return;
   e.preventDefault();e.stopPropagation();const a=mkPt(p,q);if(!a)return;
-  if(!mk){const ds=dsOf(p),d={id:"d"+(G.nextId++),type:tool,ds:ds.id,p1:{t:a.t,p:a.p},color:COLORS[1],w:tool==="brush"?2:1.5,dash:0};applyToolStyle(d,p);mk={d,abs:[a,a],p,drag:tool==="brush"};mkSetPts(d,mk.abs);pushDrawing(d);p.chart.applyOptions({handleScroll:false,handleScale:false});try{p.chartEl.setPointerCapture(e.pointerId)}catch(_){}markDirty(p);return}
+  if(!mk){const ds=dsOf(p),d={id:"d"+(G.nextId++)+DEVTAG,type:tool,ds:ds.id,p1:{t:a.t,p:a.p},color:COLORS[1],w:tool==="brush"?2:1.5,dash:0};applyToolStyle(d,p);mk={d,abs:[a,a],p,drag:tool==="brush"};mkSetPts(d,mk.abs);pushDrawing(d);p.chart.applyOptions({handleScroll:false,handleScale:false});try{p.chartEl.setPointerCapture(e.pointerId)}catch(_){}markDirty(p);return}
   if(mk.p!==p)return;mk.abs[mk.abs.length-1]=a;mk.abs.push(a);if(mk.d.type==="pitch"&&mk.abs.length>3){mk.abs.pop();mkFinish();return}mkSetPts(mk.d,mk.abs);markDirty(p)},true);
 window.addEventListener("pointermove",e=>{if(!mk)return;const p=mk.p,q=mkQ(p,e),a=mkPt(p,q);if(!a)return;if(mk.drag){if(e.buttons&1){const l=mk.abs[mk.abs.length-1],X=xOf(p,l.t),Y=yOf(p,l.p);if(X==null||Math.hypot(q.x-X,q.y-Y)>3)mk.abs.push(a)}}else mk.abs[mk.abs.length-1]=a;mkSetPts(mk.d,mk.abs);markDirty(p)},true);
 window.addEventListener("pointerup",e=>{if(mk&&mk.drag){mk.abs.push(mk.abs[mk.abs.length-1]);mkFinish()}},true);
@@ -4444,7 +4454,7 @@ function aiLoadCal(f){f.text().then(txt=>{const rows=txt.split(/\r?\n/).map(l=>l
   const ev=rows.map(r=>({t:aiNyT(r[0],r[1]),name:r[2].slice(0,80),impact:(r[3]||"").slice(0,12)})).filter(e=>isFinite(e.t));
   if(!ev.length)return toast("No events found. Columns: date, time, event, impact.");AICAL=ev;try{localStorage.setItem(AI_CAL,JSON.stringify(ev))}catch(e){}toast("Loaded "+ev.length+" calendar events.");aiPanel()})}
 // draws the zones and levels the code found as normal drawings you can edit or delete
-function aiDraw(R){const F=R.F,d=R.d,B=F._bars,ds=R.ds,end=B[B.length-1].t,add=x=>{x.id="d"+(G.nextId++);x.ds=ds.id;x.ai=d.id;x.w=x.w||1;x.dash=x.dash||0;pushDrawing(x)};
+function aiDraw(R){const F=R.F,d=R.d,B=F._bars,ds=R.ds,end=B[B.length-1].t,add=x=>{x.id="d"+(G.nextId++)+DEVTAG;x.ds=ds.id;x.ai=d.id;x.w=x.w||1;x.dash=x.dash||0;pushDrawing(x)};
   aiUndraw(d,true);let n=0;
   const fv=F._fv.filter(g=>g.status!=="filled").slice(-3),sw=F._sw.filter(x=>!/^swing/.test(x.name)).concat(F._sw.filter(x=>/^swing/.test(x.name))).slice(0,3),bk=F._brk.filter(k=>k.kind==="CHoCH").slice(-1).concat(F._brk.slice(-1)).filter((k,i,a)=>a.indexOf(k)===i),ob=F._ob.filter(o=>bk.some(k=>k.t===o.forBreak));
   const sec=tfSecOf(R),lbl=(t,p,text,color)=>add({type:"text",p1:{t,p},text,color,fs:10});
@@ -5322,7 +5332,9 @@ function mTfWheel(){const h=$("hdrChart"),p=activePane();if(!h||!p)return;const 
   const center=()=>{const m=w.scrollLeft+w.clientWidth/2;let best=items[0],bd=1e9;items.forEach(b=>{const d=Math.abs(b.offsetLeft+b.offsetWidth/2-m);if(d<bd){bd=d;best=b}});return best};
   const mark=()=>{const b=center();items.forEach(x=>x.classList.toggle("on",x===b));if(b!==w._last){if(w._last&&!w._busy)mBuzz(5);w._last=b}};
   w._busy=true;if(cur)w.scrollLeft=cur.offsetLeft+cur.offsetWidth/2-w.clientWidth/2;w._last=cur;mark();setTimeout(()=>{w._busy=false},120);
-  w.onscroll=()=>{mark();if(w._busy)return;clearTimeout(w._t);w._t=setTimeout(()=>{const b=center(),q=activePane();if(b&&q&&b.dataset.tfw!==cfg(q).tf)setTf(q,b.dataset.tfw)},230)};
+  // only a real finger/mouse on the wheel may change the timeframe; snap/re-layout scrolls never do
+  if(!w._g){w._g=1;const on=()=>{w._user=Date.now()};["pointerdown","touchstart","wheel"].forEach(ev=>w.addEventListener(ev,on,{passive:true}))}
+  w.onscroll=()=>{mark();if(w._busy)return;clearTimeout(w._t);w._t=setTimeout(()=>{const b=center(),q=activePane();if(!w._user||Date.now()-w._user>4000)return;w._user=Date.now();if(b&&q&&b.dataset.tfw!==cfg(q).tf)setTf(q,b.dataset.tfw)},230)};
   w.onclick=e=>{const b=e.target.closest("[data-tfw]");if(!b)return;if(b.classList.contains("on")){const tb=h.querySelector(".tfbtn");if(tb)tb.click();return}w.scrollTo({left:b.offsetLeft+b.offsetWidth/2-w.clientWidth/2,behavior:"smooth"})}}
 function mSpeedUI(){const s=$("speedSel"),b=$("mSpeed");if(s&&b&&s.selectedIndex>=0)b.textContent=s.options[s.selectedIndex].text}
 function mSpeedDrum(){const s=$("speedSel"),b=$("mSpeed");if(!s||!b)return;const opts=[...s.options];

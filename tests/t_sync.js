@@ -59,6 +59,27 @@ function fakeD1(){const db=new DatabaseSync(':memory:');const wrap=sql=>{const s
  // wrong code
  const r=await fn.onRequest({request:new Request('http://x/api/sync?since=0',{headers:{'x-sync-code':'short'}}),env});ok(r.status===400,'short code refused');
  const r2=await fn.onRequest({request:new Request('http://x/api/sync?since=0',{headers:{'x-sync-code':'ZZZZ-ZZZZ-ZZZZ-ZZZZ'}}),env});ok((await r2.json()).rows.length===0,'another code sees nothing');
+ // both devices open: the phone's timeframe, zoom and price scale stay on the phone
+ const pcTf=await pc.E('cfg(panes[0]).tf'),pcAuto=await pc.E('cfg(panes[0]).autoScale!==false'),pcRange=await pc.E('JSON.stringify(panes[0].chart.timeScale().getVisibleLogicalRange())');
+ await pc.E('window.__bp=0;window.__lc=0;const _b=buildPanes;buildPanes=(...a)=>{window.__bp++;return _b(...a)};const _l=liveConnect;liveConnect=(...a)=>{window.__lc++;return _l(...a)}');
+ const phTf=await ph.E('const t=cfg(panes[0]).tf==="4h"?"1h":"4h";setTf(panes[0],t);t');await ph.E('cfg(panes[0]).autoScale=false;panes[0].chart.timeScale().setVisibleLogicalRange({from:5,to:40});save()');
+ await ph.E('cfg(panes[0]).ind.push({type:"ema",params:{length:33},color:"#123456"});rebuildIndicators(panes[0]);save()');
+ await ph.pg.waitForTimeout(3500);await pc.E('syCycle()');await pc.pg.waitForTimeout(800);
+ ok(await pc.E('cfg(panes[0]).tf')===pcTf,'phone timeframe '+phTf+' does not change the computer ('+pcTf+')');
+ ok(await pc.E('cfg(panes[0]).autoScale!==false')===pcAuto,'phone price-scale setting does not change the computer');
+ ok(await pc.E('JSON.stringify(panes[0].chart.timeScale().getVisibleLogicalRange())')===pcRange,'phone zoom does not change the computer');
+ ok(await pc.E('cfg(panes[0]).ind.some(i=>i.params&&i.params.length===33)'),'indicator added on the phone shows on the computer');
+ ok(await pc.E('window.__bp===0&&window.__lc===0'),'pulling never rebuilds charts or logs in again');
+ // drawings made at the same time on both devices both survive
+ await pc.E('G.drawings["'+ds+'"].push({id:"dC2",type:"hline",ds:"'+ds+'",p1:{t:panes[0].view[30].time,p:panes[0].view[30].close},color:"#0000ff",w:1});save()');
+ await ph.E('G.drawings["'+ds+'"].push({id:"dP2",type:"hline",ds:"'+ds+'",p1:{t:panes[0].view[31].time,p:panes[0].view[31].close},color:"#00ffff",w:1});save()');
+ await pc.pg.waitForTimeout(3500);for(let i=0;i<2;i++){await pc.E('syCycle()');await ph.E('syCycle()')}
+ const both=x=>x.E('["dC2","dP2"].every(id=>G.drawings["'+ds+'"].some(d=>d.id===id))');ok(await both(pc)&&await both(ph),'drawings made at the same time on both devices are both kept');
+ // new drawing ids carry a per-device tag so two devices never make the same id
+ const tags=[await pc.E('DEVTAG'),await ph.E('DEVTAG')];ok(tags[0]!==tags[1]&&/^_[a-z0-9]{2,}$/.test(tags[0]),'each device tags its drawing ids ('+tags.join(' ')+')');
+ // rows from the older sync version (whole pane setups) are ignored
+ const nid=await pc.E('G.nextId');await fn.onRequest({request:new Request('http://x/api/sync',{method:'POST',headers:{'x-sync-code':code,'content-type':'application/json'},body:JSON.stringify({items:[{k:'g:panes',v:JSON.stringify([{ds:'x',tf:'1W',ind:[]}]),t:Date.now()+9e6},{k:'g:nextId',v:'999',t:Date.now()+9e6}]})}),env});
+ await pc.E('syCycle()');await pc.pg.waitForTimeout(600);ok(await pc.E('cfg(panes[0]).tf')===pcTf&&await pc.E('G.nextId')===nid,'old-style rows are ignored');
  // off
  await ph.E('syAct("syncOff")');ok(await ph.E('!SY.on&&G.favTfs.length===2'),'turning off keeps the setup');
  await ph.pg.screenshot({path:path.join(require('os').tmpdir(),'sync-phone.png')});await pc.E('G.setTab="data";openPanel("settings")');await pc.pg.waitForTimeout(200);await (await pc.pg.$('#syncCard')).screenshot({path:path.join(require('os').tmpdir(),'sync-card.png')});
